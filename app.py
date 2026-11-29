@@ -2,81 +2,110 @@ from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pypdf import PdfReader
 import hashlib
+import html
 import io
 import os
 import requests
 import secrets
-import sqlite3
 from datetime import date
+
+from sqlalchemy import (
+    create_engine,
+    text,
+    MetaData,
+    Table,
+    Column,
+    Integer,
+    String,
+    Text,
+    DateTime,
+    func,
+)
 
 app = FastAPI()
 
-DB_PATH = "makk.db"
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./makk.db")
 
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+    connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+)
 
-def get_db():
-    connection = sqlite3.connect(DB_PATH)
-    connection.row_factory = sqlite3.Row
-    return connection
+metadata = MetaData()
+
+users = Table(
+    "users",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("email", String(255), unique=True, nullable=False),
+    Column("password_hash", String(255), nullable=False),
+    Column("created_at", DateTime, server_default=func.now()),
+)
+
+sessions = Table(
+    "sessions",
+    metadata,
+    Column("token", String(128), primary_key=True),
+    Column("user_id", Integer, nullable=False),
+    Column("created_at", DateTime, server_default=func.now()),
+)
+
+documents = Table(
+    "documents",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("user_id", Integer, nullable=False),
+    Column("name", String(500), nullable=False),
+    Column("text", Text, nullable=False),
+    Column("created_at", DateTime, server_default=func.now()),
+)
+
+questions = Table(
+    "questions",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("user_id", Integer, nullable=False),
+    Column("question", Text, nullable=False),
+    Column("answer", Text, nullable=False),
+    Column("sources", Text, nullable=False),
+    Column("created_at", DateTime, server_default=func.now()),
+)
+
+usage = Table(
+    "usage",
+    metadata,
+    Column("user_id", Integer, primary_key=True),
+    Column("usage_date", String(20), primary_key=True),
+    Column("question_count", Integer, default=0),
+)
 
 
 def init_db():
-    connection = get_db()
-    cursor = connection.cursor()
+    metadata.create_all(engine)
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            email TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+    with engine.begin() as connection:
+        existing = connection.execute(
+            text("SELECT id FROM users WHERE email = :email"),
+            {"email": "demo@makk.ai"}
+        ).fetchone()
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS sessions (
-            token TEXT PRIMARY KEY,
-            user_id INTEGER NOT NULL,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS documents (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            name TEXT NOT NULL,
-            text TEXT NOT NULL,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS questions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            question TEXT NOT NULL,
-            answer TEXT NOT NULL,
-            sources TEXT NOT NULL,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS usage (
-            user_id INTEGER NOT NULL,
-            usage_date TEXT NOT NULL,
-            question_count INTEGER DEFAULT 0,
-            PRIMARY KEY (user_id, usage_date)
-        )
-    """)
-
-    connection.commit()
-    connection.close()
+        if not existing:
+            connection.execute(
+                text("""
+                    INSERT INTO users (email, password_hash)
+                    VALUES (:email, :password_hash)
+                """),
+                {
+                    "email": "demo@makk.ai",
+                    "password_hash": hash_password("demo1234")
+                }
+            )
 
 
 def hash_password(password):
     salt = secrets.token_hex(16)
+
     password_hash = hashlib.pbkdf2_hmac(
         "sha256",
         password.encode("utf-8"),
@@ -90,6 +119,7 @@ def hash_password(password):
 def verify_password(password, stored_password):
     try:
         salt, password_hash = stored_password.split(":")
+
         new_hash = hashlib.pbkdf2_hmac(
             "sha256",
             password.encode("utf-8"),
@@ -98,6 +128,7 @@ def verify_password(password, stored_password):
         ).hex()
 
         return secrets.compare_digest(new_hash, password_hash)
+
     except Exception:
         return False
 
@@ -108,25 +139,150 @@ def get_current_user(request):
     if not token:
         return None
 
-    connection = get_db()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT users.id, users.email
-        FROM sessions
-        JOIN users ON users.id = sessions.user_id
-        WHERE sessions.token = ?
-    """, (token,))
-
-    user = cursor.fetchone()
-    connection.close()
+    with engine.connect() as connection:
+        user = connection.execute(
+            text("""
+                SELECT users.id, users.email
+                FROM sessions
+                JOIN users ON users.id = sessions.user_id
+                WHERE sessions.token = :token
+            """),
+            {"token": token}
+        ).fetchone()
 
     return user
+
+
+def get_question_count(user_id):
+    with engine.connect() as connection:
+        result = connection.execute(
+            text("""
+                SELECT question_count
+                FROM usage
+                WHERE user_id = :user_id
+                AND usage_date = :usage_date
+            """),
+            {
+                "user_id": user_id,
+                "usage_date": date.today().isoformat()
+            }
+        ).fetchone()
+
+    return result[0] if result else 0
+
+
+def increase_question_count(user_id):
+    with engine.begin() as connection:
+        existing = connection.execute(
+            text("""
+                SELECT question_count
+                FROM usage
+                WHERE user_id = :user_id
+                AND usage_date = :usage_date
+            """),
+            {
+                "user_id": user_id,
+                "usage_date": date.today().isoformat()
+            }
+        ).fetchone()
+
+        if existing:
+            connection.execute(
+                text("""
+                    UPDATE usage
+                    SET question_count = question_count + 1
+                    WHERE user_id = :user_id
+                    AND usage_date = :usage_date
+                """),
+                {
+                    "user_id": user_id,
+                    "usage_date": date.today().isoformat()
+                }
+            )
+
+        else:
+            connection.execute(
+                text("""
+                    INSERT INTO usage (user_id, usage_date, question_count)
+                    VALUES (:user_id, :usage_date, 1)
+                """),
+                {
+                    "user_id": user_id,
+                    "usage_date": date.today().isoformat()
+                }
+            )
+
+
+def extract_pdf_text(content):
+    reader = PdfReader(io.BytesIO(content))
+    return "\n".join(page.extract_text() or "" for page in reader.pages)
+
+
+def clean_text(text_value):
+    return " ".join(text_value.split())
+
+
+def get_best_context(docs, question, max_chars=12000):
+    question_words = [
+        word for word in question.lower().split()
+        if len(word) > 2
+    ]
+
+    chunks = []
+
+    for doc in docs:
+        paragraphs = [
+            paragraph.strip()
+            for paragraph in doc.text.split("\n")
+            if paragraph.strip()
+        ]
+
+        for paragraph in paragraphs:
+            paragraph_lower = paragraph.lower()
+
+            score = sum(
+                1 for word in question_words
+                if word in paragraph_lower
+            )
+
+            if score > 0:
+                chunks.append(
+                    {
+                        "document": doc.name,
+                        "text": paragraph,
+                        "score": score
+                    }
+                )
+
+    chunks.sort(key=lambda item: item["score"], reverse=True)
+
+    context = ""
+    used_documents = []
+
+    for chunk in chunks:
+        if len(context) >= max_chars:
+            break
+
+        context += f"\n\nDocument: {chunk['document']}\n{chunk['text']}"
+
+        if chunk["document"] not in used_documents:
+            used_documents.append(chunk["document"])
+
+    if not context:
+        for doc in docs:
+            context += f"\n\nDocument: {doc.name}\n{doc.text[:3000]}"
+
+            if doc.name not in used_documents:
+                used_documents.append(doc.name)
+
+    return context, used_documents
+
+
 def ask_ai(question, context):
     api_key = os.getenv("GROQ_API_KEY")
 
     if not api_key:
-        return "AI is not configured yet."
+        return "AI is not configured yet. Please add GROQ_API_KEY in Render Environment."
 
     url = "https://api.groq.com/openai/v1/chat/completions"
 
@@ -136,11 +292,16 @@ def ask_ai(question, context):
     }
 
     data = {
-    "model": "llama-3.3-70b-versatile", 
+        "model": "llama-3.3-70b-versatile",
         "messages": [
             {
                 "role": "system",
-                "content": "You are MAKK, an assistant that answers questions using only the provided document context. If the answer is not in the context, say you cannot find it."
+                "content": (
+                    "You are MAKK, an enterprise AI knowledge assistant. "
+                    "Answer only using the provided document context. "
+                    "If the answer is not in the context, say that you cannot find it. "
+                    "Be clear, helpful, and concise."
+                )
             },
             {
                 "role": "user",
@@ -151,171 +312,211 @@ def ask_ai(question, context):
     }
 
     try:
-        response = requests.post(url, headers=headers, json=data, timeout=30)
+        response = requests.post(
+            url,
+            headers=headers,
+            json=data,
+            timeout=45
+        )
+
         response.raise_for_status()
+
         return response.json()["choices"][0]["message"]["content"]
-    except Exception as e:
-        return f"AI answer failed: {e}"
 
-def get_question_count(user_id):
-    connection = get_db()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT question_count
-        FROM usage
-        WHERE user_id = ? AND usage_date = ?
-    """, (user_id, date.today().isoformat()))
-
-    result = cursor.fetchone()
-    connection.close()
-
-    return result["question_count"] if result else 0
+    except Exception as error:
+        return f"AI answer failed: {error}"
 
 
-def increase_question_count(user_id):
-    connection = get_db()
-    cursor = connection.cursor()
+def summarize_ai(document_text):
+    api_key = os.getenv("GROQ_API_KEY")
 
-    cursor.execute("""
-        INSERT INTO usage (user_id, usage_date, question_count)
-        VALUES (?, ?, 1)
-        ON CONFLICT(user_id, usage_date)
-        DO UPDATE SET question_count = question_count + 1
-    """, (user_id, date.today().isoformat()))
+    if not api_key:
+        lines = [
+            line.strip()
+            for line in document_text.split("\n")
+            if line.strip()
+        ]
 
-    connection.commit()
-    connection.close()
+        return "<br>".join(lines[:10])
 
+    url = "https://api.groq.com/openai/v1/chat/completions"
 
-def search_text(text, question):
-    words = [
-        word for word in question.lower().split()
-        if len(word) > 2
-    ]
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json"
+    }
 
-    if not words:
-        return []
+    data = {
+        "model": "llama-3.3-70b-versatile",
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "You are MAKK. Summarize the provided document clearly "
+                    "in simple English. Use short bullet points."
+                )
+            },
+            {
+                "role": "user",
+                "content": document_text[:12000]
+            }
+        ],
+        "temperature": 0.3
+    }
 
-    matches = []
+    try:
+        response = requests.post(
+            url,
+            headers=headers,
+            json=data,
+            timeout=45
+        )
 
-    for line in text.split("\n"):
-        line_lower = line.lower()
+        response.raise_for_status()
 
-        if any(word in line_lower for word in words):
-            matches.append(line.strip())
+        return response.json()["choices"][0]["message"]["content"]
 
-    return matches
-
-
-def make_answer(matches):
-    if not matches:
-        return "I could not find a matching answer in your documents."
-
-    return "<br><br>".join(matches[:10])
-
-@app.on_event("startup")
-def startup():
-    init_db()
-
-    connection = get_db()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT id
-        FROM users
-        WHERE email = ?
-    """, ("demo@makk.ai",))
-
-    demo_user = cursor.fetchone()
-
-    if not demo_user:
-        cursor.execute("""
-            INSERT INTO users (email, password_hash)
-            VALUES (?, ?)
-        """, ("demo@makk.ai", hash_password("demo1234")))
-
-    connection.commit()
-    connection.close()
+    except Exception as error:
+        return f"Summary failed: {error}"
 
 
-@app.get("/", response_class=HTMLResponse)
-def home():
-    return """
+def safe(value):
+    return html.escape(str(value))
+
+
+def base_page(title, content):
+    return f"""
     <html>
       <head>
-        <title>MAKK Login</title>
+        <title>{safe(title)}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+          body {{
+            font-family: Arial, sans-serif;
+            background: #0b1220;
+            color: white;
+            padding: 20px;
+            margin: 0;
+          }}
+          a {{
+            color: #4f8cff;
+          }}
+          input, button {{
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 12px;
+            border-radius: 8px;
+            border: none;
+            font-size: 16px;
+          }}
+          button {{
+            background: #4f8cff;
+            color: white;
+            cursor: pointer;
+          }}
+          .card {{
+            background: #16233d;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+          }}
+          .danger {{
+            background: #ff6b6b;
+            color: white;
+            text-decoration: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+          }}
+          .success {{
+            background: #22c55e;
+            color: white;
+            text-decoration: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+          }}
+        </style>
       </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>MAKK</h1>
-        <p>Your company AI knowledge assistant</p>
-
-        <form action="/login" method="post">
-          <p>Email</p>
-          <input name="email" type="email" required style="width:100%; padding:12px; margin-bottom:12px;">
-          <p>Password</p>
-          <input name="password" type="password" required style="width:100%; padding:12px; margin-bottom:12px;">
-          <button type="submit" style="width:100%; padding:12px; background:#4f8cff; color:white; border:none; border-radius:8px;">Login</button>
-        </form>
-
-        <p style="margin-top:20px;">Demo account:</p>
-        <p>demo@makk.ai</p>
-        <p>demo1234</p>
-
-        <p style="margin-top:20px;"><a href="/signup" style="color:#4f8cff;">Create account</a></p>
-
-        <p style="margin-top:20px;">
-          <a href="/privacy" style="color:#4f8cff;">Privacy</a>
-          |
-          <a href="/terms" style="color:#4f8cff;">Terms</a>
-          |
-          <a href="/security" style="color:#4f8cff;">Security</a>
-        </p>
+      <body>
+        {content}
       </body>
     </html>
     """
 
 
+@app.on_event("startup")
+def startup():
+    init_db()
+
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    content = """
+    <h1>MAKK</h1>
+    <p>Your company AI knowledge assistant</p>
+
+    <div class="card">
+      <form action="/login" method="post">
+        <p>Email</p>
+        <input name="email" type="email" required>
+        <p>Password</p>
+        <input name="password" type="password" required>
+        <button type="submit">Login</button>
+      </form>
+    </div>
+
+    <p>Demo account:</p>
+    <p>demo@makk.ai</p>
+    <p>demo1234</p>
+
+    <p><a href="/signup">Create account</a></p>
+
+    <p>
+      <a href="/privacy">Privacy</a> |
+      <a href="/terms">Terms</a> |
+      <a href="/security">Security</a>
+    </p>
+    """
+
+    return base_page("MAKK Login", content)
+
+
 @app.post("/login")
 def login(email: str = Form(...), password: str = Form(...)):
-    connection = get_db()
-    cursor = connection.cursor()
+    with engine.connect() as connection:
+        user = connection.execute(
+            text("""
+                SELECT id, email, password_hash
+                FROM users
+                WHERE email = :email
+            """),
+            {"email": email}
+        ).fetchone()
 
-    cursor.execute("""
-        SELECT id, email, password_hash
-        FROM users
-        WHERE email = ?
-    """, (email,))
+    if not user or not verify_password(password, user.password_hash):
+        content = """
+        <h2>Login failed</h2>
+        <p>Wrong email or password.</p>
+        <a href="/">Try again</a>
+        """
 
-    user = cursor.fetchone()
-    connection.close()
-
-    if not user or not verify_password(password, user["password_hash"]):
-        return HTMLResponse("""
-        <html>
-          <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-            <h2>Login failed</h2>
-            <p>Wrong email or password.</p>
-            <a href="/" style="color:#4f8cff;">Try again</a>
-          </body>
-        </html>
-        """)
+        return base_page("Login failed", content)
 
     token = secrets.token_hex(32)
 
-    connection = get_db()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        INSERT INTO sessions (token, user_id)
-        VALUES (?, ?)
-    """, (token, user["id"]))
-
-    connection.commit()
-    connection.close()
+    with engine.begin() as connection:
+        connection.execute(
+            text("""
+                INSERT INTO sessions (token, user_id)
+                VALUES (:token, :user_id)
+            """),
+            {
+                "token": token,
+                "user_id": user.id
+            }
+        )
 
     response = RedirectResponse(url="/workspace", status_code=303)
+
     response.set_cookie(
         key="makk_session",
         value=token,
@@ -328,71 +529,63 @@ def login(email: str = Form(...), password: str = Form(...)):
 
 @app.get("/signup", response_class=HTMLResponse)
 def signup_page():
-    return """
-    <html>
-      <head>
-        <title>MAKK Signup</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-      </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>Create MAKK account</h1>
+    content = """
+    <h1>Create MAKK account</h1>
 
-        <form action="/signup" method="post">
-          <p>Email</p>
-          <input name="email" type="email" required style="width:100%; padding:12px; margin-bottom:12px;">
-          <p>Password</p>
-          <input name="password" type="password" minlength="8" required style="width:100%; padding:12px; margin-bottom:12px;">
-          <button type="submit" style="width:100%; padding:12px; background:#4f8cff; color:white; border:none; border-radius:8px;">Create account</button>
-        </form>
+    <div class="card">
+      <form action="/signup" method="post">
+        <p>Email</p>
+        <input name="email" type="email" required>
+        <p>Password</p>
+        <input name="password" type="password" minlength="8" required>
+        <button type="submit">Create account</button>
+      </form>
+    </div>
 
-        <a href="/" style="color:#4f8cff;">Back to login</a>
-      </body>
-    </html>
+    <a href="/">Back to login</a>
     """
+
+    return base_page("MAKK Signup", content)
 
 
 @app.post("/signup")
 def signup(email: str = Form(...), password: str = Form(...)):
-    connection = get_db()
-    cursor = connection.cursor()
+    with engine.begin() as connection:
+        existing = connection.execute(
+            text("""
+                SELECT id
+                FROM users
+                WHERE email = :email
+            """),
+            {"email": email}
+        ).fetchone()
 
-    cursor.execute("""
-        SELECT id
-        FROM users
-        WHERE email = ?
-    """, (email,))
-
-    existing_user = cursor.fetchone()
-
-    if existing_user:
-        connection.close()
-
-        return HTMLResponse("""
-        <html>
-          <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
+        if existing:
+            content = """
             <h2>Account already exists</h2>
-            <a href="/signup" style="color:#4f8cff;">Try another email</a>
-          </body>
-        </html>
-        """)
+            <a href="/signup">Try another email</a>
+            """
 
-    cursor.execute("""
-        INSERT INTO users (email, password_hash)
-        VALUES (?, ?)
-    """, (email, hash_password(password)))
+            return base_page("Signup failed", content)
 
-    connection.commit()
-    connection.close()
+        connection.execute(
+            text("""
+                INSERT INTO users (email, password_hash)
+                VALUES (:email, :password_hash)
+            """),
+            {
+                "email": email,
+                "password_hash": hash_password(password)
+            }
+        )
 
-    return HTMLResponse("""
-    <html>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h2>Account created</h2>
-        <p>You can now login.</p>
-        <a href="/" style="color:#4f8cff;">Login</a>
-      </body>
-    </html>
-    """)
+    content = """
+    <h2>Account created</h2>
+    <p>You can now login.</p>
+    <a href="/">Login</a>
+    """
+
+    return base_page("Account created", content)
 
 
 @app.get("/workspace", response_class=HTMLResponse)
@@ -402,38 +595,38 @@ def workspace(request: Request):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    connection = get_db()
-    cursor = connection.cursor()
+    with engine.connect() as connection:
+        docs = connection.execute(
+            text("""
+                SELECT id, name, text, created_at
+                FROM documents
+                WHERE user_id = :user_id
+                ORDER BY id DESC
+            """),
+            {"user_id": user.id}
+        ).fetchall()
 
-    cursor.execute("""
-        SELECT id, name, text, created_at
-        FROM documents
-        WHERE user_id = ?
-        ORDER BY id DESC
-    """, (user["id"],))
-
-    docs = cursor.fetchall()
-
-    cursor.execute("""
-        SELECT question, answer, sources, created_at
-        FROM questions
-        WHERE user_id = ?
-        ORDER BY id DESC
-        LIMIT 10
-    """, (user["id"],))
-
-    history = cursor.fetchall()
-    connection.close()
+        history = connection.execute(
+            text("""
+                SELECT question, answer, sources, created_at
+                FROM questions
+                WHERE user_id = :user_id
+                ORDER BY id DESC
+                LIMIT 10
+            """),
+            {"user_id": user.id}
+        ).fetchall()
 
     doc_list = ""
 
     for doc in docs:
         doc_list += f"""
-        <p>{doc['name']} — {len(doc['text'].split())} words
-        <a href="/document/{doc['id']}" style="color:#4f8cff;">Open</a>
-        |
-        <a href="/delete/{doc['id']}" style="color:#ff6b6b;">Delete</a>
-        </p>
+        <div class="card">
+          <b>{safe(doc.name)}</b><br>
+          {len(doc.text.split())} words<br>
+          <a href="/document/{doc.id}">Open</a> |
+          <a href="/delete/{doc.id}" class="danger">Delete</a>
+        </div>
         """
 
     history_html = ""
@@ -443,68 +636,61 @@ def workspace(request: Request):
 
         for item in history:
             history_items += f"""
-            <li>
-                <b>{item['question']}</b><br>
-                {item['answer'][:200]}...
-            </li>
+            <div class="card">
+              <b>{safe(item.question)}</b><br>
+              {safe(item.answer[:250])}...
+            </div>
             """
 
         history_html = f"""
         <h2>Recent questions</h2>
-        <ul>{history_items}</ul>
-        <a href="/clear-history"
-           style="display:inline-block; padding:8px 16px; background:#ff6b6b; color:white; border-radius:8px; text-decoration:none;">
-            Clear history
-        </a>
+        {history_items}
+        <a href="/clear-history" class="danger">Clear history</a>
         """
 
-    used = len(docs)
-    remaining = max(0, 3 - used)
-    questions_used = get_question_count(user["id"])
+    questions_used = get_question_count(user.id)
 
-    return f"""
-    <html>
-      <head>
-        <title>MAKK Workspace</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-      </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>MAKK Enterprise Workspace</h1>
-        <p>Welcome, {user['email']}</p>
+    content = f"""
+    <h1>MAKK Enterprise Workspace</h1>
+    <p>Welcome, {safe(user.email)}</p>
 
-        <h2>Your plan</h2>
-        <p>Documents: {used} / 3</p>
-        <p>Questions used today: {questions_used} / 10</p>
+    <div class="card">
+      <h2>Your plan</h2>
+      <p>Documents: {len(docs)} / 3</p>
+      <p>Questions used today: {questions_used} / 10</p>
+    </div>
 
-        <h2>Your documents</h2>
-        {doc_list if doc_list else "<p>No documents uploaded yet.</p>"}
+    <h2>Your documents</h2>
+    {doc_list if doc_list else "<p>No documents uploaded yet.</p>"}
 
-        <h2>Upload documents</h2>
-        <form action="/upload" method="post" enctype="multipart/form-data">
-          <input name="files" type="file" accept=".pdf,.txt" multiple required style="width:100%; padding:12px; margin-bottom:12px;">
-          <button type="submit" style="width:100%; padding:12px; background:#4f8cff; color:white; border:none; border-radius:8px;">Upload</button>
-        </form>
+    <h2>Upload documents</h2>
+    <div class="card">
+      <form action="/upload" method="post" enctype="multipart/form-data">
+        <input name="files" type="file" accept=".pdf,.txt" multiple required>
+        <button type="submit">Upload</button>
+      </form>
+    </div>
 
-        <h2>Ask MAKK</h2>
-        <form action="/ask" method="post">
-          <input name="question" type="text" placeholder="Ask about all documents" required style="width:100%; padding:12px; margin-bottom:12px;">
-          <button type="submit" style="width:100%; padding:12px; background:#4f8cff; color:white; border:none; border-radius:8px;">Ask MAKK</button>
-        </form>
+    <h2>Ask MAKK</h2>
+    <div class="card">
+      <form action="/ask" method="post">
+        <input name="question" type="text" placeholder="Ask about all documents" required>
+        <button type="submit">Ask MAKK</button>
+      </form>
+    </div>
 
-        {history_html}
+    {history_html}
 
-        <p style="margin-top:20px;">
-          <a href="/pricing" style="color:#4f8cff;">View pricing</a>
-          |
-          <a href="/privacy" style="color:#4f8cff;">Privacy</a>
-          |
-          <a href="/terms" style="color:#4f8cff;">Terms</a>
-          |
-          <a href="/security" style="color:#4f8cff;">Security</a>
-        </p>
-      </body>
-    </html>
+    <p>
+      <a href="/pricing">View pricing</a> |
+      <a href="/privacy">Privacy</a> |
+      <a href="/terms">Terms</a> |
+      <a href="/security">Security</a> |
+      <a href="/logout">Logout</a>
+    </p>
     """
+
+    return base_page("MAKK Workspace", content)
 
 
 @app.post("/upload", response_class=HTMLResponse)
@@ -514,30 +700,24 @@ def upload(request: Request, files: list[UploadFile] = File(...)):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    connection = get_db()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT COUNT(*) AS total
-        FROM documents
-        WHERE user_id = ?
-    """, (user["id"],))
-
-    current_count = cursor.fetchone()["total"]
+    with engine.connect() as connection:
+        current_count = connection.execute(
+            text("""
+                SELECT COUNT(*)
+                FROM documents
+                WHERE user_id = :user_id
+            """),
+            {"user_id": user.id}
+        ).fetchone()[0]
 
     if current_count >= 3:
-        connection.close()
+        content = """
+        <h1>Free plan limit reached</h1>
+        <p>You can upload up to 3 documents on the Free plan.</p>
+        <a href="/pricing">View pricing</a>
+        """
 
-        return HTMLResponse("""
-        <html>
-          <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-            <h1>Free plan limit reached</h1>
-            <p>You can upload up to 3 documents on the Free plan.</p>
-            <p>Upgrade to upload unlimited documents.</p>
-            <a href="/pricing" style="color:#4f8cff;">View pricing</a>
-          </body>
-        </html>
-        """)
+        return base_page("Limit reached", content)
 
     allowed = 3 - current_count
     added = 0
@@ -546,38 +726,37 @@ def upload(request: Request, files: list[UploadFile] = File(...)):
         if added >= allowed:
             break
 
-        filename = file.filename
         content = file.file.read()
+        filename = file.filename
 
         if filename.lower().endswith(".pdf"):
-            reader = PdfReader(io.BytesIO(content))
-            text = "\n".join(page.extract_text() or "" for page in reader.pages)
-        else:
-            text = content.decode("utf-8", errors="ignore")
+            text_value = extract_pdf_text(content)
 
-        cursor.execute("""
-            INSERT INTO documents (user_id, name, text)
-            VALUES (?, ?, ?)
-        """, (user["id"], filename, text))
+        else:
+            text_value = content.decode("utf-8", errors="ignore")
+
+        with engine.begin() as connection:
+            connection.execute(
+                text("""
+                    INSERT INTO documents (user_id, name, text)
+                    VALUES (:user_id, :name, :text_value)
+                """),
+                {
+                    "user_id": user.id,
+                    "name": filename,
+                    "text_value": text_value
+                }
+            )
 
         added += 1
 
-    connection.commit()
-    connection.close()
-
-    return f"""
-    <html>
-      <head>
-        <title>MAKK Upload</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-      </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>{added} document(s) uploaded</h1>
-        <p>MAKK can now answer questions from all your documents.</p>
-        <a href="/workspace" style="color:#4f8cff;">Back to workspace</a>
-      </body>
-    </html>
+    content = f"""
+    <h1>{added} document(s) uploaded</h1>
+    <p>MAKK can now answer questions from all your documents.</p>
+    <a href="/workspace">Back to workspace</a>
     """
+
+    return base_page("Upload complete", content)
 
 
 @app.post("/ask", response_class=HTMLResponse)
@@ -587,215 +766,199 @@ def ask(request: Request, question: str = Form(...)):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    if get_question_count(user["id"]) >= 10:
-        return HTMLResponse("""
-        <html>
-          <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-            <h1>Daily limit reached</h1>
-            <p>You have used 10 questions today.</p>
-            <p>Your limit will reset tomorrow.</p>
-            <a href="/pricing" style="color:#4f8cff;">View pricing</a>
-          </body>
-        </html>
-        """)
+    if get_question_count(user.id) >= 10:
+        content = """
+        <h1>Daily limit reached</h1>
+        <p>You have used 10 questions today.</p>
+        <a href="/pricing">View pricing</a>
+        """
 
-    connection = get_db()
-    cursor = connection.cursor()
+        return base_page("Limit reached", content)
 
-    cursor.execute("""
-        SELECT id, name, text
-        FROM documents
-        WHERE user_id = ?
-    """, (user["id"],))
-
-    docs = cursor.fetchall()
-    connection.close()
+    with engine.connect() as connection:
+        docs = connection.execute(
+            text("""
+                SELECT id, name, text
+                FROM documents
+                WHERE user_id = :user_id
+            """),
+            {"user_id": user.id}
+        ).fetchall()
 
     if not docs:
         answer = "Please upload documents first."
         sources = ""
-    else:
-        context = ""
 
-        for doc in docs:
-            context += f"\n\nDocument: {doc['name']}\n{doc['text'][:6000]}"
+    else:
+        context, used_documents = get_best_context(docs, question)
 
         answer = ask_ai(question, context)
-        sources = "<br>".join(sorted(set(doc["name"] for doc in docs)))
-    increase_question_count(user["id"])
 
-    connection = get_db()
-    cursor = connection.cursor()
+        sources = "<br>".join(
+            safe(document_name)
+            for document_name in used_documents
+        )
 
-    cursor.execute("""
-        INSERT INTO questions (user_id, question, answer, sources)
-        VALUES (?, ?, ?, ?)
-    """, (user["id"], question, answer, sources))
+    increase_question_count(user.id)
 
-    connection.commit()
-    connection.close()
+    with engine.begin() as connection:
+        connection.execute(
+            text("""
+                INSERT INTO questions (user_id, question, answer, sources)
+                VALUES (:user_id, :question, :answer, :sources)
+            """),
+            {
+                "user_id": user.id,
+                "question": question,
+                "answer": answer,
+                "sources": sources
+            }
+        )
 
-    return f"""
-    <html>
-      <head>
-        <title>MAKK Answer</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-      </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>MAKK Answer</h1>
-        <p><b>Your question:</b></p>
-        <p>{question}</p>
+    content = f"""
+    <h1>MAKK Answer</h1>
 
-        <p><b>MAKK says:</b></p>
-        <p>{answer}</p>
+    <div class="card">
+      <b>Your question:</b>
+      <p>{safe(question)}</p>
+    </div>
 
-        <p><b>Sources:</b></p>
-        <p>{sources}</p>
+    <div class="card">
+      <b>MAKK says:</b>
+      <p>{safe(answer)}</p>
+    </div>
 
-        <a href="/workspace" style="color:#4f8cff;">Back to workspace</a>
-      </body>
-    </html>
+    <div class="card">
+      <b>Sources:</b>
+      <p>{sources if sources else "No sources found."}</p>
+    </div>
+
+    <a href="/workspace">Back to workspace</a>
     """
+
+    return base_page("MAKK Answer", content)
 
 
 @app.get("/pricing", response_class=HTMLResponse)
 def pricing():
-    return """
-    <html>
-      <head>
-        <title>MAKK Pricing</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-      </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>MAKK Pricing</h1>
+    content = """
+    <h1>MAKK Pricing</h1>
 
-        <h2>Free</h2>
-        <p>$0 / month</p>
-        <p>3 documents</p>
-        <p>10 questions per day</p>
+    <div class="card">
+      <h2>Free</h2>
+      <p>$0 / month</p>
+      <p>3 documents</p>
+      <p>10 questions per day</p>
+    </div>
 
-        <h2>Team</h2>
-        <p>$9 / user / month</p>
-        <p>Unlimited documents</p>
-        <p>500 questions per user / month</p>
+    <div class="card">
+      <h2>Team</h2>
+      <p>$9 / user / month</p>
+      <p>Unlimited documents</p>
+      <p>500 questions per user / month</p>
+    </div>
 
-        <h2>Business</h2>
-        <p>$19 / user / month</p>
-        <p>Advanced AI</p>
-        <p>Permissions and admin controls</p>
+    <div class="card">
+      <h2>Business</h2>
+      <p>$19 / user / month</p>
+      <p>Advanced AI</p>
+      <p>Permissions and admin controls</p>
+    </div>
 
-        <a href="/workspace" style="color:#4f8cff;">Back to workspace</a>
-      </body>
-    </html>
+    <a href="/workspace">Back to workspace</a>
     """
+
+    return base_page("MAKK Pricing", content)
 
 
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy():
-    return """
-    <html>
-      <head>
-        <title>MAKK Privacy Policy</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-      </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>Privacy Policy</h1>
+    content = """
+    <h1>Privacy Policy</h1>
 
-        <p>MAKK helps users upload documents and ask questions about them.</p>
+    <p>MAKK helps users upload documents and ask questions about them.</p>
 
-        <h2>Information we collect</h2>
-        <p>We may collect your email address, password hash, uploaded document text, questions, and question history.</p>
+    <h2>Information we collect</h2>
+    <p>We may collect your email address, password hash, uploaded document text, questions, and question history.</p>
 
-        <h2>How we use information</h2>
-        <p>We use this information to provide MAKK services, answer questions, and improve the product.</p>
+    <h2>How we use information</h2>
+    <p>We use this information to provide MAKK services, answer questions, and improve the product.</p>
 
-        <h2>Document data</h2>
-        <p>Documents you upload are used to answer your questions. Do not upload confidential or sensitive information unless you understand how it will be stored and used.</p>
+    <h2>Document data</h2>
+    <p>Documents you upload are used to answer your questions. Do not upload confidential or sensitive information unless you understand how it will be stored and used.</p>
 
-        <h2>Data storage</h2>
-        <p>MAKK currently stores data in a SQLite database on the application server.</p>
+    <h2>Data storage</h2>
+    <p>MAKK stores data in a managed cloud database.</p>
 
-        <h2>Data deletion</h2>
-        <p>You can delete uploaded documents from your workspace. You may also contact us to request account deletion.</p>
+    <h2>Data deletion</h2>
+    <p>You can delete uploaded documents from your workspace. You may also contact us to request account deletion.</p>
 
-        <h2>Contact</h2>
-        <p>For privacy questions, contact: support@makk.ai</p>
+    <h2>Contact</h2>
+    <p>For privacy questions, contact: support@makk.ai</p>
 
-        <a href="/workspace" style="color:#4f8cff;">Back to workspace</a>
-      </body>
-    </html>
+    <a href="/workspace">Back to workspace</a>
     """
+
+    return base_page("Privacy Policy", content)
 
 
 @app.get("/terms", response_class=HTMLResponse)
 def terms():
-    return """
-    <html>
-      <head>
-        <title>MAKK Terms of Service</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-      </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>Terms of Service</h1>
+    content = """
+    <h1>Terms of Service</h1>
 
-        <p>By using MAKK, you agree to these terms.</p>
+    <p>By using MAKK, you agree to these terms.</p>
 
-        <h2>Use of service</h2>
-        <p>You may use MAKK only for lawful purposes. Do not upload content you do not have permission to use.</p>
+    <h2>Use of service</h2>
+    <p>You may use MAKK only for lawful purposes. Do not upload content you do not have permission to use.</p>
 
-        <h2>Account responsibility</h2>
-        <p>You are responsible for keeping your account password safe and for all activity under your account.</p>
+    <h2>Account responsibility</h2>
+    <p>You are responsible for keeping your account password safe and for all activity under your account.</p>
 
-        <h2>Document ownership</h2>
-        <p>You retain ownership of documents you upload. You give MAKK permission to process those documents to provide answers and summaries.</p>
+    <h2>Document ownership</h2>
+    <p>You retain ownership of documents you upload. You give MAKK permission to process those documents to provide answers and summaries.</p>
 
-        <h2>Accuracy</h2>
-        <p>MAKK may provide incomplete or incorrect information. Always verify important information from the original document.</p>
+    <h2>Accuracy</h2>
+    <p>MAKK may provide incomplete or incorrect information. Always verify important information from the original document.</p>
 
-        <h2>Service availability</h2>
-        <p>MAKK may change, pause, or stop the service at any time.</p>
+    <h2>Service availability</h2>
+    <p>MAKK may change, pause, or stop the service at any time.</p>
 
-        <h2>Contact</h2>
-        <p>For questions, contact: support@makk.ai</p>
+    <h2>Contact</h2>
+    <p>For questions, contact: support@makk.ai</p>
 
-        <a href="/workspace" style="color:#4f8cff;">Back to workspace</a>
-      </body>
-    </html>
+    <a href="/workspace">Back to workspace</a>
     """
+
+    return base_page("Terms of Service", content)
 
 
 @app.get("/security", response_class=HTMLResponse)
 def security():
-    return """
-    <html>
-      <head>
-        <title>MAKK Security</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-      </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>Security</h1>
+    content = """
+    <h1>Security</h1>
 
-        <p>MAKK is designed to help teams work with their documents securely.</p>
+    <p>MAKK is designed to help teams work with their documents securely.</p>
 
-        <h2>Current security practices</h2>
-        <p>MAKK uses login accounts, password hashing, and session-based authentication to separate user workspaces.</p>
+    <h2>Current security practices</h2>
+    <p>MAKK uses login accounts, password hashing, and session-based authentication to separate user workspaces.</p>
 
-        <h2>Data handling</h2>
-        <p>MAKK currently stores uploaded document text, user accounts, and question history in a SQLite database on the application server.</p>
+    <h2>Data handling</h2>
+    <p>MAKK stores uploaded document text, user accounts, and question history in a managed cloud database.</p>
 
-        <h2>Important notice</h2>
-        <p>This is an early demo product. Do not upload highly confidential, financial, medical, legal, or other sensitive documents unless you understand the current limitations.</p>
+    <h2>Important notice</h2>
+    <p>This is an early demo product. Do not upload highly confidential, financial, medical, legal, or other sensitive documents unless you understand the current limitations.</p>
 
-        <h2>Security improvements</h2>
-        <p>We plan to improve encryption, access controls, audit logging, backups, and enterprise security controls.</p>
+    <h2>Security improvements</h2>
+    <p>We plan to improve encryption, access controls, audit logging, backups, and enterprise security controls.</p>
 
-        <h2>Contact</h2>
-        <p>For security questions, contact: security@makk.ai</p>
+    <h2>Contact</h2>
+    <p>For security questions, contact: security@makk.ai</p>
 
-        <a href="/workspace" style="color:#4f8cff;">Back to workspace</a>
-      </body>
-    </html>
+    <a href="/workspace">Back to workspace</a>
     """
+
+    return base_page("Security", content)
 
 
 @app.get("/delete/{doc_id}")
@@ -805,44 +968,33 @@ def delete_document(request: Request, doc_id: int):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    connection = get_db()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT id, name
-        FROM documents
-        WHERE id = ? AND user_id = ?
-    """, (doc_id, user["id"]))
-
-    document = cursor.fetchone()
-    connection.close()
+    with engine.connect() as connection:
+        document = connection.execute(
+            text("""
+                SELECT id, name
+                FROM documents
+                WHERE id = :doc_id
+                AND user_id = :user_id
+            """),
+            {
+                "doc_id": doc_id,
+                "user_id": user.id
+            }
+        ).fetchone()
 
     if not document:
         return RedirectResponse(url="/workspace", status_code=303)
 
-    return f"""
-    <html>
-      <head>
-        <title>Delete document</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-      </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>Delete document?</h1>
-        <p>Are you sure you want to delete:</p>
-        <p><b>{document['name']}</b></p>
+    content = f"""
+    <h1>Delete document?</h1>
+    <p>Are you sure you want to delete:</p>
+    <p><b>{safe(document.name)}</b></p>
 
-        <a href="/confirm-delete/{document['id']}"
-           style="display:inline-block; padding:10px 18px; background:#ff6b6b; color:white; border-radius:8px; text-decoration:none;">
-            Yes, delete
-        </a>
-
-        <a href="/workspace"
-           style="display:inline-block; padding:10px 18px; background:#4f8cff; color:white; border-radius:8px; text-decoration:none;">
-            Cancel
-        </a>
-      </body>
-    </html>
+    <a href="/confirm-delete/{document.id}" class="danger">Yes, delete</a>
+    <a href="/workspace">Cancel</a>
     """
+
+    return base_page("Delete document", content)
 
 
 @app.get("/confirm-delete/{doc_id}")
@@ -852,16 +1004,18 @@ def confirm_delete(request: Request, doc_id: int):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    connection = get_db()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        DELETE FROM documents
-        WHERE id = ? AND user_id = ?
-    """, (doc_id, user["id"]))
-
-    connection.commit()
-    connection.close()
+    with engine.begin() as connection:
+        connection.execute(
+            text("""
+                DELETE FROM documents
+                WHERE id = :doc_id
+                AND user_id = :user_id
+            """),
+            {
+                "doc_id": doc_id,
+                "user_id": user.id
+            }
+        )
 
     return RedirectResponse(url="/workspace", status_code=303)
 
@@ -873,57 +1027,60 @@ def document_preview(request: Request, doc_id: int):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    connection = get_db()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT id, name, text
-        FROM documents
-        WHERE id = ? AND user_id = ?
-    """, (doc_id, user["id"]))
-
-    doc = cursor.fetchone()
-    connection.close()
+    with engine.connect() as connection:
+        doc = connection.execute(
+            text("""
+                SELECT id, name, text
+                FROM documents
+                WHERE id = :doc_id
+                AND user_id = :user_id
+            """),
+            {
+                "doc_id": doc_id,
+                "user_id": user.id
+            }
+        ).fetchone()
 
     if not doc:
         return RedirectResponse(url="/workspace", status_code=303)
 
-    lines = [line.strip() for line in doc["text"].split("\n") if line.strip()]
-    preview = "<br>".join(lines[:15])
+    lines = [
+        line.strip()
+        for line in doc.text.split("\n")
+        if line.strip()
+    ]
 
-    return f"""
-    <html>
-      <head>
-        <title>MAKK Document</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-      </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>Document preview</h1>
-        <p><b>File:</b> {doc['name']}</p>
-        <p><b>Words:</b> {len(doc['text'].split())}</p>
+    preview = "<br>".join(
+        safe(line)
+        for line in lines[:15]
+    )
 
-        <h2>First 15 lines</h2>
-        <p>{preview}</p>
+    content = f"""
+    <h1>Document preview</h1>
 
-        <h2>Ask about this document</h2>
-        <form method="post" action="/document/{doc['id']}/ask">
-            <input type="text" name="question" placeholder="Ask about this document" required
-                   style="width:100%; padding:10px; margin:8px 0;">
-            <button type="submit"
-                    style="padding:10px 18px; background:#4f8cff; color:white; border:none; border-radius:8px;">
-                Ask
-            </button>
-        </form>
+    <div class="card">
+      <p><b>File:</b> {safe(doc.name)}</p>
+      <p><b>Words:</b> {len(doc.text.split())}</p>
+    </div>
 
-        <a href="/document/{doc['id']}/summary"
-           style="display:inline-block; padding:10px 18px; background:#22c55e; color:white; border-radius:8px; text-decoration:none;">
-            Summarize
-        </a>
+    <div class="card">
+      <h2>First 15 lines</h2>
+      <p>{preview}</p>
+    </div>
 
-        <a href="/workspace" style="color:#4f8cff;">Back to workspace</a>
-      </body>
-    </html>
+    <h2>Ask about this document</h2>
+    <div class="card">
+      <form method="post" action="/document/{doc.id}/ask">
+        <input type="text" name="question" placeholder="Ask about this document" required>
+        <button type="submit">Ask</button>
+      </form>
+    </div>
+
+    <a href="/document/{doc.id}/summary" class="success">Summarize</a>
+    <a href="/workspace">Back to workspace</a>
     """
+
+    return base_page("MAKK Document", content)
 
 
 @app.post("/document/{doc_id}/ask", response_class=HTMLResponse)
@@ -933,89 +1090,93 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    if get_question_count(user["id"]) >= 10:
-        return HTMLResponse("""
-        <html>
-          <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-            <h1>Daily limit reached</h1>
-            <p>You have used 10 questions today.</p>
-            <p>Your limit will reset tomorrow.</p>
-            <a href="/pricing" style="color:#4f8cff;">View pricing</a>
-          </body>
-        </html>
-        """)
+    if get_question_count(user.id) >= 10:
+        content = """
+        <h1>Daily limit reached</h1>
+        <p>You have used 10 questions today.</p>
+        <a href="/pricing">View pricing</a>
+        """
 
-    connection = get_db()
-    cursor = connection.cursor()
+        return base_page("Limit reached", content)
 
-    cursor.execute("""
-        SELECT id, name, text
-        FROM documents
-        WHERE id = ? AND user_id = ?
-    """, (doc_id, user["id"]))
-
-    doc = cursor.fetchone()
-    connection.close()
+    with engine.connect() as connection:
+        doc = connection.execute(
+            text("""
+                SELECT id, name, text
+                FROM documents
+                WHERE id = :doc_id
+                AND user_id = :user_id
+            """),
+            {
+                "doc_id": doc_id,
+                "user_id": user.id
+            }
+        ).fetchone()
 
     if not doc:
         return RedirectResponse(url="/workspace", status_code=303)
 
-    matches = search_text(doc["text"], question)
-    answer = make_answer(matches)
+    context = f"Document: {doc.name}\n{doc.text[:12000]}"
 
-    increase_question_count(user["id"])
+    answer = ask_ai(question, context)
 
-    connection = get_db()
-    cursor = connection.cursor()
+    increase_question_count(user.id)
 
-    cursor.execute("""
-        INSERT INTO questions (user_id, question, answer, sources)
-        VALUES (?, ?, ?, ?)
-    """, (user["id"], question, answer, doc["name"]))
+    with engine.begin() as connection:
+        connection.execute(
+            text("""
+                INSERT INTO questions (user_id, question, answer, sources)
+                VALUES (:user_id, :question, :answer, :sources)
+            """),
+            {
+                "user_id": user.id,
+                "question": question,
+                "answer": answer,
+                "sources": safe(doc.name)
+            }
+        )
 
-    connection.commit()
-    connection.close()
+    lines = [
+        line.strip()
+        for line in doc.text.split("\n")
+        if line.strip()
+    ]
 
-    lines = [line.strip() for line in doc["text"].split("\n") if line.strip()]
-    preview = "<br>".join(lines[:15])
+    preview = "<br>".join(
+        safe(line)
+        for line in lines[:15]
+    )
 
-    answer_html = f"""
-    <div style="background:#16233d; padding:15px; border-radius:10px; margin-top:15px;">
-        <b>Answer:</b>
-        <p>{answer}</p>
+    content = f"""
+    <h1>Document preview</h1>
+
+    <div class="card">
+      <p><b>File:</b> {safe(doc.name)}</p>
+      <p><b>Words:</b> {len(doc.text.split())}</p>
     </div>
+
+    <div class="card">
+      <h2>First 15 lines</h2>
+      <p>{preview}</p>
+    </div>
+
+    <div class="card">
+      <b>Answer:</b>
+      <p>{safe(answer)}</p>
+    </div>
+
+    <h2>Ask again</h2>
+    <div class="card">
+      <form method="post" action="/document/{doc.id}/ask">
+        <input type="text" name="question" placeholder="Ask about this document" required>
+        <button type="submit">Ask</button>
+      </form>
+    </div>
+
+    <a href="/workspace">Back to workspace</a>
     """
 
-    return f"""
-    <html>
-      <head>
-        <title>MAKK Document</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-      </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>Document preview</h1>
-        <p><b>File:</b> {doc['name']}</p>
-        <p><b>Words:</b> {len(doc['text'].split())}</p>
-
-        <h2>First 15 lines</h2>
-        <p>{preview}</p>
-
-        <h2>Ask about this document</h2>
-        <form method="post" action="/document/{doc['id']}/ask">
-            <input type="text" name="question" placeholder="Ask about this document" required
-                   style="width:100%; padding:10px; margin:8px 0;">
-            <button type="submit"
-                    style="padding:10px 18px; background:#4f8cff; color:white; border:none; border-radius:8px;">
-                Ask
-            </button>
-        </form>
-
-        {answer_html}
-
-        <a href="/workspace" style="color:#4f8cff;">Back to workspace</a>
-      </body>
-    </html>
-    """
+    return base_page("MAKK Document", content)
 
 
 @app.get("/document/{doc_id}/summary", response_class=HTMLResponse)
@@ -1025,71 +1186,42 @@ def document_summary(request: Request, doc_id: int):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    connection = get_db()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT id, name, text
-        FROM documents
-        WHERE id = ? AND user_id = ?
-    """, (doc_id, user["id"]))
-
-    doc = cursor.fetchone()
-    connection.close()
+    with engine.connect() as connection:
+        doc = connection.execute(
+            text("""
+                SELECT id, name, text
+                FROM documents
+                WHERE id = :doc_id
+                AND user_id = :user_id
+            """),
+            {
+                "doc_id": doc_id,
+                "user_id": user.id
+            }
+        ).fetchone()
 
     if not doc:
         return RedirectResponse(url="/workspace", status_code=303)
 
-    lines = [line.strip() for line in doc["text"].split("\n") if line.strip()]
+    summary = summarize_ai(doc.text)
 
-    keywords = [
-        "প্রকল্প",
-        "সাক্ষাৎকার",
-        "প্রতিবেদক",
-        "তারিখ",
-        "শিক্ষার্থী",
-        "সৌরভ",
-        "project",
-        "interview",
-        "date",
-        "student"
-    ]
+    content = f"""
+    <h1>Document summary</h1>
 
-    important_lines = []
+    <div class="card">
+      <p><b>File:</b> {safe(doc.name)}</p>
+    </div>
 
-    for line in lines:
-        if any(keyword in line.lower() for keyword in keywords):
-            important_lines.append(line)
+    <div class="card">
+      <b>Summary:</b>
+      <p>{safe(summary)}</p>
+    </div>
 
-    if not important_lines:
-        important_lines = lines[:10]
-
-    summary = "<br>".join(important_lines[:10])
-
-    return f"""
-    <html>
-      <head>
-        <title>MAKK Summary</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-      </head>
-      <body style="font-family: Arial; background:#0b1220; color:white; padding:20px;">
-        <h1>Document summary</h1>
-        <p><b>File:</b> {doc['name']}</p>
-
-        <div style="background:#16233d; padding:15px; border-radius:10px; margin-top:15px;">
-            <b>Summary:</b>
-            <p>{summary}</p>
-        </div>
-
-        <a href="/document/{doc['id']}/summary/download"
-           style="display:inline-block; padding:10px 18px; background:#4f8cff; color:white; border-radius:8px; text-decoration:none; margin-bottom:15px;">
-            Download summary
-        </a>
-
-        <a href="/document/{doc['id']}" style="color:#4f8cff;">Back to document</a>
-      </body>
-    </html>
+    <a href="/document/{doc.id}/summary/download">Download summary</a>
+    <a href="/document/{doc.id}">Back to document</a>
     """
+
+    return base_page("MAKK Summary", content)
 
 
 @app.get("/document/{doc_id}/summary/download")
@@ -1099,49 +1231,27 @@ def download_summary(request: Request, doc_id: int):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    connection = get_db()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT id, name, text
-        FROM documents
-        WHERE id = ? AND user_id = ?
-    """, (doc_id, user["id"]))
-
-    doc = cursor.fetchone()
-    connection.close()
+    with engine.connect() as connection:
+        doc = connection.execute(
+            text("""
+                SELECT id, name, text
+                FROM documents
+                WHERE id = :doc_id
+                AND user_id = :user_id
+            """),
+            {
+                "doc_id": doc_id,
+                "user_id": user.id
+            }
+        ).fetchone()
 
     if not doc:
         return RedirectResponse(url="/workspace", status_code=303)
 
-    lines = [line.strip() for line in doc["text"].split("\n") if line.strip()]
-
-    keywords = [
-        "প্রকল্প",
-        "সাক্ষাৎকার",
-        "প্রতিবেদক",
-        "তারিখ",
-        "শিক্ষার্থী",
-        "সৌরভ",
-        "project",
-        "interview",
-        "date",
-        "student"
-    ]
-
-    important_lines = []
-
-    for line in lines:
-        if any(keyword in line.lower() for keyword in keywords):
-            important_lines.append(line)
-
-    if not important_lines:
-        important_lines = lines[:10]
-
-    summary_text = "\n".join(important_lines[:10])
+    summary = summarize_ai(doc.text)
 
     return Response(
-        content=summary_text,
+        content=summary,
         media_type="text/plain",
         headers={
             "Content-Disposition": "attachment; filename=makk-summary.txt"
@@ -1156,16 +1266,14 @@ def clear_history(request: Request):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    connection = get_db()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        DELETE FROM questions
-        WHERE user_id = ?
-    """, (user["id"],))
-
-    connection.commit()
-    connection.close()
+    with engine.begin() as connection:
+        connection.execute(
+            text("""
+                DELETE FROM questions
+                WHERE user_id = :user_id
+            """),
+            {"user_id": user.id}
+        )
 
     return RedirectResponse(url="/workspace", status_code=303)
 
@@ -1175,18 +1283,17 @@ def logout(request: Request):
     token = request.cookies.get("makk_session")
 
     if token:
-        connection = get_db()
-        cursor = connection.cursor()
-
-        cursor.execute("""
-            DELETE FROM sessions
-            WHERE token = ?
-        """, (token,))
-
-        connection.commit()
-        connection.close()
+        with engine.begin() as connection:
+            connection.execute(
+                text("""
+                    DELETE FROM sessions
+                    WHERE token = :token
+                """),
+                {"token": token}
+            )
 
     response = RedirectResponse(url="/", status_code=303)
+
     response.delete_cookie("makk_session")
 
     return response
