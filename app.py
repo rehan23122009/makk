@@ -4,6 +4,7 @@ from pypdf import PdfReader
 import hashlib
 import io
 import os
+import requests
 import secrets
 import sqlite3
 from datetime import date
@@ -121,7 +122,40 @@ def get_current_user(request):
     connection.close()
 
     return user
+def ask_ai(question, context):
+    api_key = os.getenv("GROQ_API_KEY")
 
+    if not api_key:
+        return "AI is not configured yet."
+
+    url = "https://api.groq.com/openai/v1/chat/completions"
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json"
+    }
+
+    data = {
+        "model": "llama-3.1-8b-instant",
+        "messages": [
+            {
+                "role": "system",
+                "content": "You are MAKK, an assistant that answers questions using only the provided document context. If the answer is not in the context, say you cannot find it."
+            },
+            {
+                "role": "user",
+                "content": f"Document context:\n{context}\n\nQuestion: {question}"
+            }
+        ],
+        "temperature": 0.2
+    }
+
+    try:
+        response = requests.post(url, headers=headers, json=data, timeout=30)
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]["content"]
+    except Exception as e:
+        return f"AI answer failed: {e}"
 
 def get_question_count(user_id):
     connection = get_db()
@@ -581,17 +615,13 @@ def ask(request: Request, question: str = Form(...)):
         answer = "Please upload documents first."
         sources = ""
     else:
-        all_matches = []
+        context = ""
 
         for doc in docs:
-            matches = search_text(doc["text"], question)
+            context += f"\n\nDocument: {doc['name']}\n{doc['text'][:6000]}"
 
-            for match in matches:
-                all_matches.append(f"<b>{doc['name']}</b><br>{match}")
-
-        answer = make_answer(all_matches)
+        answer = ask_ai(question, context)
         sources = "<br>".join(sorted(set(doc["name"] for doc in docs)))
-
     increase_question_count(user["id"])
 
     connection = get_db()
