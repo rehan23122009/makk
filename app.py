@@ -301,7 +301,7 @@ def ask_ai(question, context):
     }
 
     data = {
-        "model": "llama-3.3-70b-versatile",
+    "model": "openai/gpt-oss-120b",
         "messages": [
             {
                 "role": "system",
@@ -356,7 +356,7 @@ def summarize_ai(document_text):
     }
 
     data = {
-        "model": "llama-3.3-70b-versatile",
+        "model": "openai/gpt-oss-120b",
         "messages": [
             {
                 "role": "system",
