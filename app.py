@@ -1083,33 +1083,8 @@ def ask(request: Request, question: str = Form(...)):
         <div class="card">
       <b>MAKK says:</b>
 
-      <div id="makk-answer" style="
-        background: #eff6ff;
-        border: 1px solid #bfdbfe;
-        border-radius: 14px;
-        padding: 20px;
-        white-space: pre-wrap;
-      ">
-        {safe(answer)}
-      </div>
-
-      <button type="button" onclick="copyAnswer(event)" style="
-        width: auto;
-        margin-top: 12px;
-        padding: 10px 16px;
-      ">
-        Copy answer
-      </button>
-
-      <script>
-        function copyAnswer(event) {
-          const answerText = document.getElementById("makk-answer").innerText;
-
-          navigator.clipboard.writeText(answerText).then(function () {
-            event.target.innerText = "Copied";
-          });
-        }
-      </script>
+      
+      <p>{safe(answer)}</p>
     </div>
 
     <div class="card">
