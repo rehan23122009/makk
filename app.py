@@ -230,9 +230,7 @@ def extract_pdf_text(content):
 def clean_text(text_value):
     return " ".join(text_value.split())
 
-
-def get_best_context(docs, question, max_chars=12000):
-    def split_into_chunks(text_value, chunk_size=900):
+def split_into_chunks(text_value, chunk_size=900):
     paragraphs = [
         paragraph.strip()
         for paragraph in text_value.split("\n")
@@ -256,6 +254,79 @@ def get_best_context(docs, question, max_chars=12000):
         chunks.append(current_chunk.strip())
 
     return chunks
+
+
+def get_best_context(docs, question, max_chunks=12):
+    question_words = [
+        word for word in question.lower().split()
+        if len(word) > 2
+    ]
+
+    all_chunks = []
+
+    for doc in docs:
+        chunks = split_into_chunks(doc.text)
+
+        for index, chunk in enumerate(chunks):
+            chunk_lower = chunk.lower()
+
+            score = 0
+
+            for word in question_words:
+                if word in chunk_lower:
+                    score += 1
+
+            all_chunks.append(
+                {
+                    "document": doc.name,
+                    "chunk": chunk,
+                    "score": score,
+                    "position": index
+                }
+            )
+
+    all_chunks.sort(
+        key=lambda item: (item["score"], -item["position"]),
+        reverse=True
+    )
+
+    selected_chunks = all_chunks[:max_chunks]
+
+    selected_chunks.sort(
+        key=lambda item: item["position"]
+    )
+
+    context = ""
+    used_documents = []
+
+    for item in selected_chunks:
+        context += f"""
+Document: {item['document']}
+Part {item['position'] + 1}
+
+{item['chunk']}
+
+"""
+
+        if item["document"] not in used_documents:
+            used_documents.append(item["document"])
+
+    if not context:
+        for doc in docs:
+            chunks = split_into_chunks(doc.text)
+
+            for chunk in chunks[:5]:
+                context += f"""
+Document: {doc.name}
+
+{chunk}
+
+"""
+
+            if doc.name not in used_documents:
+                used_documents.append(doc.name)
+
+    return context, used_documents
 
 
 def get_best_context(docs, question, max_chunks=12):
