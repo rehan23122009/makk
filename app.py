@@ -688,6 +688,7 @@ def base_page(title, content):
           {content}
 
           <div class="footer">
+            <a href="/search">Search</a> |
             <a href="/pricing">Pricing</a> |
             <a href="/privacy">Privacy</a> |
             <a href="/terms">Terms</a> |
@@ -1094,7 +1095,79 @@ def ask(request: Request, question: str = Form(...)):
 
     return base_page("MAKK Answer", content)
 
+@app.get("/search", response_class=HTMLResponse)
+def search_page(request: Request, q: str = ""):
+    user = get_current_user(request)
 
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+
+    results_html = ""
+
+    if q:
+        search_word = q.strip()
+
+        with engine.connect() as connection:
+            docs = connection.execute(
+                text("""
+                    SELECT id, name, text
+                    FROM documents
+                    WHERE user_id = :user_id
+                    AND text ILIKE :pattern
+                    ORDER BY id DESC
+                """),
+                {
+                    "user_id": user.id,
+                    "pattern": f"%{search_word}%"
+                }
+            ).fetchall()
+
+        if docs:
+            for doc in docs:
+                text_lower = doc.text.lower()
+                search_lower = search_word.lower()
+
+                position = text_lower.find(search_lower)
+
+                if position == -1:
+                    preview = doc.text[:300]
+
+                else:
+                    start = max(0, position - 120)
+                    end = min(len(doc.text), position + 300)
+
+                    preview = doc.text[start:end]
+
+                results_html += f"""
+                <div class="card">
+                  <h2 class="card-title">{safe(doc.name)}</h2>
+                  <div class="answer-box">{safe(preview)}</div>
+                  <a class="button" href="/document/{doc.id}">Open document</a>
+                </div>
+                """
+
+        else:
+            results_html = """
+            <div class="card">
+              <p>No matching documents found.</p>
+            </div>
+            """
+
+    content = f"""
+    <h1>Search</h1>
+    <p class="muted">Search inside all your documents</p>
+
+    <div class="card">
+      <form action="/search" method="get">
+        <input name="q" type="text" placeholder="Search all documents" value="{html.escape(q)}" required>
+        <button type="submit">Search</button>
+      </form>
+    </div>
+
+    {results_html}
+    """
+
+    return base_page("MAKK Search", content)
 @app.get("/pricing", response_class=HTMLResponse)
 def pricing():
     content = """
