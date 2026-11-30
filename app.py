@@ -512,59 +512,188 @@ def safe(value):
 
 
 def base_page(title, content):
+    css = """
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: Inter, Arial, sans-serif;
+        background: #f6f7fb;
+        color: #111827;
+      }
+
+      .topbar {
+        background: #ffffff;
+        border-bottom: 1px solid #e5e7eb;
+        padding: 16px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .brand {
+        font-size: 22px;
+        font-weight: 700;
+        color: #111827;
+      }
+
+      .brand span {
+        color: #2563eb;
+      }
+
+      .container {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 24px 16px 60px 16px;
+      }
+
+      h1 {
+        font-size: 28px;
+        margin: 24px 0 8px 0;
+        color: #111827;
+      }
+
+      h2 {
+        font-size: 18px;
+        margin: 28px 0 12px 0;
+        color: #111827;
+      }
+
+      p {
+        line-height: 1.6;
+        color: #374151;
+      }
+
+      a {
+        color: #2563eb;
+        text-decoration: none;
+        font-weight: 500;
+      }
+
+      .card {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 20px;
+        margin-bottom: 16px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+      }
+
+      .muted {
+        color: #6b7280;
+        font-size: 14px;
+      }
+
+      input {
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid #d1d5db;
+        border-radius: 10px;
+        font-size: 16px;
+        margin-bottom: 12px;
+        background: #ffffff;
+      }
+
+      button {
+        width: 100%;
+        padding: 12px 16px;
+        background: #2563eb;
+        color: #ffffff;
+        border: none;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .button {
+        display: inline-block;
+        padding: 10px 16px;
+        background: #2563eb;
+        color: #ffffff;
+        border-radius: 10px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .danger {
+        display: inline-block;
+        padding: 10px 16px;
+        background: #dc2626;
+        color: #ffffff;
+        border-radius: 10px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .success {
+        display: inline-block;
+        padding: 10px 16px;
+        background: #16a34a;
+        color: #ffffff;
+        border-radius: 10px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .answer {
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        border-radius: 14px;
+        padding: 20px;
+        white-space: pre-wrap;
+      }
+
+      .footer {
+        margin-top: 32px;
+        padding-top: 16px;
+        border-top: 1px solid #e5e7eb;
+        font-size: 14px;
+        color: #6b7280;
+      }
+
+      @media (max-width: 600px) {
+        .topbar {
+          padding: 14px 16px;
+        }
+
+        .container {
+          padding: 16px 12px 50px 12px;
+        }
+
+        h1 {
+          font-size: 24px;
+        }
+      }
+    </style>
+    """
+
     return f"""
     <html>
       <head>
-        <title>{safe(title)}</title>
+        <title>{html.escape(str(title))}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>
-          body {{
-            font-family: Arial, sans-serif;
-            background: #0b1220;
-            color: white;
-            padding: 20px;
-            margin: 0;
-          }}
-          a {{
-            color: #4f8cff;
-          }}
-          input, button {{
-            width: 100%;
-            padding: 12px;
-            margin-bottom: 12px;
-            border-radius: 8px;
-            border: none;
-            font-size: 16px;
-          }}
-          button {{
-            background: #4f8cff;
-            color: white;
-            cursor: pointer;
-          }}
-          .card {{
-            background: #16233d;
-            padding: 15px;
-            border-radius: 10px;
-            margin-bottom: 15px;
-          }}
-          .danger {{
-            background: #ff6b6b;
-            color: white;
-            text-decoration: none;
-            padding: 10px 18px;
-            border-radius: 8px;
-          }}
-          .success {{
-            background: #22c55e;
-            color: white;
-            text-decoration: none;
-            padding: 10px 18px;
-            border-radius: 8px;
-          }}
-        </style>
+        {css}
       </head>
       <body>
-        {content}
+        <div class="topbar">
+          <div class="brand">MAKK<span>.</span></div>
+        </div>
+
+        <div class="container">
+          {content}
+
+          <div class="footer">
+            <a href="/pricing">Pricing</a> |
+            <a href="/privacy">Privacy</a> |
+            <a href="/terms">Terms</a> |
+            <a href="/security">Security</a>
+          </div>
+        </div>
       </body>
     </html>
     """
