@@ -232,60 +232,103 @@ def clean_text(text_value):
 
 
 def get_best_context(docs, question, max_chars=12000):
+    def split_into_chunks(text_value, chunk_size=900):
+    paragraphs = [
+        paragraph.strip()
+        for paragraph in text_value.split("\n")
+        if paragraph.strip()
+    ]
+
+    chunks = []
+    current_chunk = ""
+
+    for paragraph in paragraphs:
+        if len(current_chunk) + len(paragraph) < chunk_size:
+            current_chunk += "\n" + paragraph
+
+        else:
+            if current_chunk:
+                chunks.append(current_chunk.strip())
+
+            current_chunk = paragraph
+
+    if current_chunk:
+        chunks.append(current_chunk.strip())
+
+    return chunks
+
+
+def get_best_context(docs, question, max_chunks=12):
     question_words = [
         word for word in question.lower().split()
         if len(word) > 2
     ]
 
-    chunks = []
+    all_chunks = []
 
     for doc in docs:
-        paragraphs = [
-            paragraph.strip()
-            for paragraph in doc.text.split("\n")
-            if paragraph.strip()
-        ]
+        chunks = split_into_chunks(doc.text)
 
-        for paragraph in paragraphs:
-            paragraph_lower = paragraph.lower()
+        for index, chunk in enumerate(chunks):
+            chunk_lower = chunk.lower()
 
-            score = sum(
-                1 for word in question_words
-                if word in paragraph_lower
+            score = 0
+
+            for word in question_words:
+                if word in chunk_lower:
+                    score += 1
+
+            all_chunks.append(
+                {
+                    "document": doc.name,
+                    "chunk": chunk,
+                    "score": score,
+                    "position": index
+                }
             )
 
-            if score > 0:
-                chunks.append(
-                    {
-                        "document": doc.name,
-                        "text": paragraph,
-                        "score": score
-                    }
-                )
+    all_chunks.sort(
+        key=lambda item: (item["score"], -item["position"]),
+        reverse=True
+    )
 
-    chunks.sort(key=lambda item: item["score"], reverse=True)
+    selected_chunks = all_chunks[:max_chunks]
+
+    selected_chunks.sort(
+        key=lambda item: item["position"]
+    )
 
     context = ""
     used_documents = []
 
-    for chunk in chunks:
-        if len(context) >= max_chars:
-            break
+    for item in selected_chunks:
+        context += f"""
+Document: {item['document']}
+Part {item['position'] + 1}
 
-        context += f"\n\nDocument: {chunk['document']}\n{chunk['text']}"
+{item['chunk']}
 
-        if chunk["document"] not in used_documents:
-            used_documents.append(chunk["document"])
+"""
+
+        if item["document"] not in used_documents:
+            used_documents.append(item["document"])
 
     if not context:
         for doc in docs:
-            context += f"\n\nDocument: {doc.name}\n{doc.text[:3000]}"
+            chunks = split_into_chunks(doc.text)
+
+            for chunk in chunks[:5]:
+                context += f"""
+Document: {doc.name}
+
+{chunk}
+
+"""
 
             if doc.name not in used_documents:
                 used_documents.append(doc.name)
 
     return context, used_documents
-
 
 def ask_ai(question, context):
     api_key = os.getenv("GROQ_API_KEY")
@@ -301,15 +344,19 @@ def ask_ai(question, context):
     }
 
     data = {
-    "model": "openai/gpt-oss-120b",
+        "model": "openai/gpt-oss-120b",
         "messages": [
             {
                 "role": "system",
                 "content": (
                     "You are MAKK, an enterprise AI knowledge assistant. "
-                    "Answer only using the provided document context. "
-                    "If the answer is not in the context, say that you cannot find it. "
-                    "Be clear, helpful, and concise."
+                    "Answer strictly using the provided document context. "
+                    "Use only facts found in the context. "
+                    "If the answer is not present, clearly say you cannot find it. "
+                    "Do not invent information. "
+                    "Give a clear, direct answer. "
+                    "Use short bullet points when helpful. "
+                    "At the end, mention which document parts support the answer."
                 )
             },
             {
@@ -325,7 +372,7 @@ def ask_ai(question, context):
             url,
             headers=headers,
             json=data,
-            timeout=45
+            timeout=60
         )
 
         response.raise_for_status()
