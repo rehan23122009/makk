@@ -1014,11 +1014,7 @@ def ask(request: Request, question: str = Form(...)):
       <b>MAKK says:</b>
 
       
-      <div id="makk-answer" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:20px;white-space:pre-wrap;">{safe(answer)}</div>
-
-<button type="button" onclick="navigator.clipboard.writeText(document.getElementById('makk-answer').innerText); this.innerText='Copied'" style="width:auto;margin-top:12px;padding:10px 16px;">Copy answer</button>
-    </div>
-
+      <div id="makk-answer" class="answer-box">{safe(answer).replace("**", "")}</div>
     <div class="card">
       <b>Sources:</b>
       <p>{sources if sources else "No sources found."}</p>
