@@ -512,9 +512,9 @@ def safe(value):
 
 
 def base_page(title, content):
-css = """ 
-</style>  
-</style>
+    css = """ 
+    <style>  
+    <style>
     """
 
     return f"""
