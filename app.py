@@ -513,39 +513,9 @@ def safe(value):
 
 def base_page(title, content):
     
-    .answer-page {
-  max-width: 760px;
-  margin: 0 auto;
-}
-
-.answer-header {
-  margin-bottom: 20px;
-}
-
-.answer-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.answer-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 20px;
-  font-size: 16px;
-  line-height: 1.7;
-  white-space: pre-wrap;
-}
-
-.answer-top button {
-  width: auto;
-  padding: 8px 14px;
-  font-size: 14px;
-}
-</style>
     
+</style>
+    """
 
     return f"""
     <html>
