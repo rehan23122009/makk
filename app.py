@@ -721,9 +721,7 @@ def home():
       </form>
     </div>
 
-    <p>Demo account:</p>
-    <p>demo@makk.ai</p>
-    <p>demo1234</p>
+    
 
     <p><a href="/signup">Create account</a></p>
 
