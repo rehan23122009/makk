@@ -406,6 +406,10 @@ def ask_ai(question, context):
 
     if not api_key:
         return "AI is not configured yet. Please add GROQ_API_KEY in Render Environment."
+                max_context_chars = 6000
+
+    if len(context) > max_context_chars:
+        context = context[:max_context_chars] + "\n\n[Document context truncated for this answer.]"
 
     url = "https://api.groq.com/openai/v1/chat/completions"
 
