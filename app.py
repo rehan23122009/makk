@@ -567,7 +567,7 @@ def base_page(title, content):
     </style>
     """
 
-    return f"""
+        return f"""
     <html>
       <head>
         <title>{html.escape(str(title))}</title>
