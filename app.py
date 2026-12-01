@@ -512,9 +512,59 @@ def safe(value):
 
 
 def base_page(title, content):
-    css = """ 
-    <style>  
+        css = """
     <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #f1f5f9;
+        color: #0f172a;
+      }
+      .topbar {
+        background: #0f172a;
+        color: white;
+        padding: 14px 20px;
+      }
+      .brand {
+        font-size: 22px;
+        font-weight: bold;
+      }
+      .brand span { color: #38bdf8; }
+      .container {
+        max-width: 900px;
+        margin: 20px auto;
+        padding: 0 16px;
+      }
+      .card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 20px;
+        margin-bottom: 16px;
+      }
+      .footer {
+        text-align: center;
+        padding: 20px;
+        color: #64748b;
+        font-size: 14px;
+      }
+      input, textarea, button {
+        font-size: 16px;
+        padding: 10px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        width: 100%;
+        margin-bottom: 10px;
+      }
+      button {
+        background: #2563eb;
+        color: white;
+        border: none;
+        cursor: pointer;
+      }
+      a { color: #2563eb; }
+    </style>
     """
 
     return f"""
