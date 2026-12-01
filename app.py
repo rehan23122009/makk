@@ -1294,7 +1294,7 @@ def security():
     return base_page("Security", content)
 
 
-@app.get("/delete/{doc_id}")
+@app.get("/delete/{doc_id}", response_class=HTMLResponse)
 def delete_document(request: Request, doc_id: int):
     user = get_current_user(request)
 
