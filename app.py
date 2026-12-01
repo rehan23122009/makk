@@ -565,6 +565,42 @@ def base_page(title, content):
         cursor: pointer;
       }
       a { color: #2563eb; }
+     .answer-box {
+  background: #ffffff;
+  border: 1px solid #d9e2ef;
+  border-radius: 14px;
+  padding: 18px;
+  margin-top: 16px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+.answer-box h1,
+.answer-box h2,
+.answer-box h3 {
+  color: #0f172a;
+  margin-top: 14px;
+  margin-bottom: 8px;
+}
+
+.answer-box ul,
+.answer-box ol {
+  padding-left: 22px;
+  margin: 10px 0;
+}
+
+.answer-box li {
+  margin-bottom: 6px;
+  line-height: 1.6;
+}
+
+.answer-box strong {
+  color: #1d4ed8;
+}
+
+.answer-box p {
+  line-height: 1.65;
+  margin-bottom: 10px;
+} 
     </style>
     """
 
