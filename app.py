@@ -406,10 +406,10 @@ def ask_ai(question, context):
 
     if not api_key:
         return "AI is not configured yet. Please add GROQ_API_KEY in Render Environment."
-            
+
+    context = context[:6000] + ("\n\n[Document context truncated for this answer.]" if len(context) > 6000 else "")
 
     url = "https://api.groq.com/openai/v1/chat/completions"
-
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json"
