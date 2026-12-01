@@ -512,7 +512,7 @@ def safe(value):
 
 
 def base_page(title, content):
-    css = """
+    
     .answer-page {
   max-width: 760px;
   margin: 0 auto;
@@ -545,7 +545,7 @@ def base_page(title, content):
   font-size: 14px;
 }
 </style>
-    """
+    
 
     return f"""
     <html>
