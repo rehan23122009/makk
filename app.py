@@ -572,6 +572,7 @@ def base_page(title, content):
   padding: 18px;
   margin-top: 16px;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+   white-space: pre-wrap;
 }
 
 .answer-box h1,
