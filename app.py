@@ -1028,7 +1028,10 @@ def ask(request: Request, question: str = Form(...)):
 
     content = f"""
     <h1>MAKK Answer</h1>
-
+    <div class="card">
+      <b>Document:</b>
+      <p>{sources if sources else "No document found."}</p>
+    </div>
     <div class="card">
       <h2>Your question</h2>
       <p>{safe(question)}</p>
