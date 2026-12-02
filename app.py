@@ -1025,7 +1025,7 @@ def ask(request: Request, question: str = Form(...)):
       <b>MAKK says:</b>
 
       
-      <div id="makk-answer" class="answer-box">{safe(answer).replace("**", "")}</div>
+      <div id="makk-answer" class="answer-box">{safe(answer).replace("**", "").replace("\n- ", "\n• ")}</div>
           <a class="button" href="/workspace">Ask another question</a>
     <div class="card">
       <b>Sources:</b>
