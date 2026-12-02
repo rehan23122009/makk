@@ -601,7 +601,17 @@ def base_page(title, content):
 .answer-box p {
   line-height: 1.65;
   margin-bottom: 10px;
-} 
+}
+.button {
+  display: inline-block;
+  background: #2563eb;
+  color: white;
+  padding: 10px 16px;
+  border-radius: 8px;
+  text-decoration: none;
+  margin-top: 12px;
+  margin-right: 10px;
+}
     </style>
     """
 
@@ -1007,7 +1017,7 @@ def ask(request: Request, question: str = Form(...)):
     <h1>MAKK Answer</h1>
 
     <div class="card">
-      <b>Your question:</b>
+      <h2>Your question</h2>
       <p>{safe(question)}</p>
     </div>
 
@@ -1016,6 +1026,7 @@ def ask(request: Request, question: str = Form(...)):
 
       
       <div id="makk-answer" class="answer-box">{safe(answer).replace("**", "")}</div>
+          <a class="button" href="/workspace">Ask another question</a>
     <div class="card">
       <b>Sources:</b>
       <p>{sources if sources else "No sources found."}</p>
