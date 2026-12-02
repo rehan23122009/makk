@@ -845,7 +845,7 @@ def workspace(request: Request):
     <div class="card">
       <h2>Your plan</h2>
       <p>Documents: {len(docs)} / 3</p>
-      <p>Questions used today: {questions_used} / 10</p>
+      <p>Questions used today: {questions_used} / 30</p>
     </div>
 
     <h2>Your documents</h2>
@@ -954,10 +954,10 @@ def ask(request: Request, question: str = Form(...)):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    if get_question_count(user.id) >= 10:
+    if get_question_count(user.id) >= 30:
         content = """
         <h1>Daily limit reached</h1>
-        <p>You have used 10 questions today.</p>
+        <p>You have used 30 questions today.</p>
         <a href="/pricing">View pricing</a>
         """
 
@@ -1108,7 +1108,7 @@ def pricing():
       <h2>Free</h2>
       <p>$0 / month</p>
       <p>3 documents</p>
-      <p>10 questions per day</p>
+      <p>30 questions per day</p>
     </div>
 
     <div class="card">
@@ -1350,10 +1350,10 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    if get_question_count(user.id) >= 10:
+    if get_question_count(user.id) >= 30:
         content = """
         <h1>Daily limit reached</h1>
-        <p>You have used 10 questions today.</p>
+        <p>You have used 30 questions today.</p>
         <a href="/pricing">View pricing</a>
         """
 
