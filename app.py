@@ -1044,10 +1044,7 @@ def ask(request: Request, question: str = Form(...)):
       <div id="makk-answer" class="answer-box">{safe(answer).replace("**", "").replace("\n- ", "\n• ")}</div>
       <a class="button" href="#" onclick="const t=document.getElementById('makk-answer').innerText;const b=new Blob([t],{{type:'text/plain'}});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='makk-answer.txt';a.click();return false;">Download answer</a>
           <a class="button" href="/workspace">Ask another question</a>
-    <div class="card">
-      <b>Sources:</b>
-      <p>{sources if sources else "No sources found."}</p>
-    </div>
+    
 
     <a href="/workspace">Back to workspace</a>
     """
