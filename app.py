@@ -679,8 +679,9 @@ def home():
 
     
 
-    <p><a href="/signup">Create account</a></p>
+        <p><a href="/forgot-password">Forgot password?</a></p>
 
+    <p><a href="/signup">Create account</a></p>
     <p>
       <a href="/privacy">Privacy</a> |
       <a href="/terms">Terms</a> |
