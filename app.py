@@ -756,9 +756,10 @@ def forgot_password():
     <p><a href="/">Back to login</a></p>
     """
 
-    return base_page("Forgot password", content)
+        return base_page("Forgot password", content)
 
-    @app.post("/forgot-password")
+
+@app.post("/forgot-password")
 def create_password_reset(email: str = Form(...)):
     with engine.connect() as connection:
         user = connection.execute(
