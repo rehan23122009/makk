@@ -811,6 +811,106 @@ def create_password_reset(email: str = Form(...)):
     return base_page("Password reset", content)
 
 
+@app.get("/reset-password", response_class=HTMLResponse)
+def reset_password_page(token: str):
+    with engine.connect() as connection:
+        reset = connection.execute(
+            text("""
+                SELECT id
+                FROM password_resets
+                WHERE token = :token
+            """),
+            {"token": token}
+        ).fetchone()
+
+    if not reset:
+        content = """
+        <h2>Invalid reset link</h2>
+        <p>This password reset link is invalid or has already been used.</p>
+        <a href="/forgot-password">Request a new link</a>
+        """
+
+        return base_page("Password reset", content)
+
+    content = f"""
+    <div class="card">
+        <h2>Set new password</h2>
+
+        <form action="/reset-password?token={token}" method="post">
+            <p>New password</p>
+            <input name="password" type="password" required>
+
+            <p>Confirm new password</p>
+            <input name="confirm_password" type="password" required>
+
+            <button type="submit">Reset password</button>
+        </form>
+    </div>
+
+    <p><a href="/">Back to login</a></p>
+    """
+
+    return base_page("Set new password", content)
+
+
+@app.post("/reset-password")
+def reset_password(token: str, password: str = Form(...), confirm_password: str = Form(...)):
+    if password != confirm_password:
+        content = """
+        <h2>Password reset failed</h2>
+        <p>Passwords do not match.</p>
+        <a href="/">Back to login</a>
+        """
+
+        return base_page("Password reset", content)
+
+    with engine.begin() as connection:
+        reset = connection.execute(
+            text("""
+                SELECT id, user_id
+                FROM password_resets
+                WHERE token = :token
+            """),
+            {"token": token}
+        ).fetchone()
+
+        if not reset:
+            content = """
+            <h2>Invalid reset link</h2>
+            <p>This password reset link is invalid or has already been used.</p>
+            <a href="/forgot-password">Request a new link</a>
+            """
+
+            return base_page("Password reset", content)
+
+        connection.execute(
+            text("""
+                UPDATE users
+                SET password_hash = :password_hash
+                WHERE id = :user_id
+            """),
+            {
+                "password_hash": hash_password(password),
+                "user_id": reset.user_id
+            }
+        )
+
+        connection.execute(
+            text("""
+                DELETE FROM password_resets
+                WHERE id = :reset_id
+            """),
+            {"reset_id": reset.id}
+        )
+
+    content = """
+    <h2>Password updated</h2>
+    <p>Your password has been reset successfully.</p>
+    <a href="/">Log in</a>
+    """
+
+    return base_page("Password reset", content)
+
 
 
 
