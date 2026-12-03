@@ -937,7 +937,7 @@ def upload(request: Request, files: list[UploadFile] = File(...)):
         if added >= allowed:
             break
 
-                content = file.file.read()
+                        content = file.file.read()
         filename = file.filename
 
         if not filename.lower().endswith(".pdf"):
