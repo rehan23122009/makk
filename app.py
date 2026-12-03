@@ -736,7 +736,7 @@ def login(email: str = Form(...), password: str = Form(...)):
         samesite="lax"
     )
 
-        return response
+    return response
 
 
 @app.get("/forgot-password", response_class=HTMLResponse)
