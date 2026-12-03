@@ -1315,6 +1315,8 @@ def search_page(request: Request, q: str = ""):
     return base_page("MAKK Search", content)
 @app.get("/pricing", response_class=HTMLResponse)
 def pricing():
+    @app.get("/pricing", response_class=HTMLResponse)
+def pricing():
     content = """
     <h1>MAKK Pricing</h1>
 
@@ -1323,6 +1325,7 @@ def pricing():
       <p>$0 / month</p>
       <p>3 documents</p>
       <p>30 questions per day</p>
+      <p><strong>Available now</strong></p>
     </div>
 
     <div class="card">
@@ -1330,6 +1333,7 @@ def pricing():
       <p>$9 / user / month</p>
       <p>Unlimited documents</p>
       <p>500 questions per user / month</p>
+      <p><strong>Coming soon</strong></p>
     </div>
 
     <div class="card">
@@ -1337,10 +1341,13 @@ def pricing():
       <p>$19 / user / month</p>
       <p>Advanced AI</p>
       <p>Permissions and admin controls</p>
+      <p><strong>Coming soon</strong></p>
     </div>
 
     <a href="/workspace">Back to workspace</a>
     """
+
+    return base_page("MAKK Pricing", content)
 
     return base_page("MAKK Pricing", content)
 
