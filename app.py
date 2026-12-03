@@ -937,15 +937,28 @@ def upload(request: Request, files: list[UploadFile] = File(...)):
         if added >= allowed:
             break
 
-        content = file.file.read()
+                content = file.file.read()
         filename = file.filename
 
-        if filename.lower().endswith(".pdf"):
-            text_value = extract_pdf_text(content)
+        if not filename.lower().endswith(".pdf"):
+            content = """
+            <h1>Invalid file type</h1>
+            <p>Please upload a PDF file.</p>
+            <a href="/workspace">Back to workspace</a>
+            """
 
-        else:
-            text_value = content.decode("utf-8", errors="ignore")
+            return base_page("Invalid file", content)
 
+        if len(content) > 10 * 1024 * 1024:
+            content = """
+            <h1>File too large</h1>
+            <p>Please upload a PDF file under 10 MB.</p>
+            <a href="/workspace">Back to workspace</a>
+            """
+
+            return base_page("File too large", content)
+
+        text_value = extract_pdf_text(content)
         with engine.begin() as connection:
             connection.execute(
                 text("""
