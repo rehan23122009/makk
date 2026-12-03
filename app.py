@@ -758,6 +758,58 @@ def forgot_password():
 
     return base_page("Forgot password", content)
 
+    @app.post("/forgot-password")
+def create_password_reset(email: str = Form(...)):
+    with engine.connect() as connection:
+        user = connection.execute(
+            text("""
+                SELECT id
+                FROM users
+                WHERE email = :email
+            """),
+            {"email": email}
+        ).fetchone()
+
+    if not user:
+        content = """
+        <h2>Reset link</h2>
+        <p>If this email belongs to an account, a reset link has been created.</p>
+        <a href="/">Back to login</a>
+        """
+
+        return base_page("Password reset", content)
+
+    reset_token = secrets.token_hex(32)
+
+    with engine.begin() as connection:
+        connection.execute(
+            text("""
+                INSERT INTO password_resets (token, user_id)
+                VALUES (:token, :user_id)
+            """),
+            {
+                "token": reset_token,
+                "user_id": user.id
+            }
+        )
+
+    reset_link = f"https://makk.onrender.com/reset-password?token={reset_token}"
+
+    content = f"""
+    <h2>Reset link</h2>
+    <p>Use this one-time link to set a new password:</p>
+
+    <p><a href="{reset_link}">Open password reset link</a></p>
+
+    <p>Copy this link if the button does not work:</p>
+    <p><code>{reset_link}</code></p>
+
+    <a href="/">Back to login</a>
+    """
+
+    return base_page("Password reset", content)
+
+
 
 
 
