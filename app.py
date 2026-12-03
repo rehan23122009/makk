@@ -737,6 +737,26 @@ def login(email: str = Form(...), password: str = Form(...)):
     )
 
     return response
+    @app.get("/forgot-password", response_class=HTMLResponse)
+def forgot_password():
+    content = """
+    <div class="card">
+        <h2>Forgot password</h2>
+        <p>Enter your account email to get a password reset link.</p>
+
+        <form action="/forgot-password" method="post">
+            <p>Email</p>
+            <input name="email" type="email" required>
+            <button type="submit">Get reset link</button>
+        </form>
+    </div>
+
+    <p><a href="/">Back to login</a></p>
+    """
+
+    return base_page("Forgot password", content)
+
+
 
 
 @app.get("/signup", response_class=HTMLResponse)
