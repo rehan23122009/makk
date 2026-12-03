@@ -1309,12 +1309,14 @@ def search_page(request: Request, q: str = ""):
       </form>
     </div>
 
-    {results_html}
-@app.get("/pricing", response_class=HTMLResponse)
-def pricing():    """
+        {results_html}
+    """
 
     return base_page("MAKK Search", content)
 
+
+@app.get("/pricing", response_class=HTMLResponse)
+def pricing():
     content = """
     <h1>MAKK Pricing</h1>
 
