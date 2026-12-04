@@ -1346,7 +1346,7 @@ def pricing():
 
         <a href="/workspace">Back to workspace</a>
 
-    <p class="muted">Need help? Email us at <a href="mailto:makk.support@gmail.com">makk.support@gmail.com</a></p>
+    <p class="muted">Need help? Email us at <a href="mailto:techofficialrehan@gmail.com">techofficialrehan@gmail.com</a></p>
     """
 
     return base_page("MAKK Pricing", content)
