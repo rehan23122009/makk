@@ -1344,13 +1344,12 @@ def pricing():
       <p><strong>Coming soon</strong></p>
     </div>
 
-    <a href="/workspace">Back to workspace</a>
+        <a href="/workspace">Back to workspace</a>
+
+    <p class="muted">Need help? Email us at <a href="mailto:makk.support@gmail.com">makk.support@gmail.com</a></p>
     """
 
     return base_page("MAKK Pricing", content)
-
-    return base_page("MAKK Pricing", content)
-
 
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy():
