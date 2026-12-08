@@ -1168,10 +1168,10 @@ def ask(request: Request, question: str = Form(...)):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    if get_question_count(user.id) >= 30:
+    if get_question_count(user.id) >= 10:
         content = """
         <h1>Daily limit reached</h1>
-        <p>You have used 30 questions today.</p>
+        <p>You have used 10 questions today.</p>
         <a href="/pricing">View pricing</a>
         """
 
@@ -1572,10 +1572,10 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    if get_question_count(user.id) >= 30:
+    if get_question_count(user.id) >= 10:
         content = """
         <h1>Daily limit reached</h1>
-        <p>You have used 30 questions today.</p>
+        <p>You have used 10 questions today.</p>
         <a href="/pricing">View pricing</a>
         """
 
