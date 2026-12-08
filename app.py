@@ -7,6 +7,8 @@ import io
 import os
 import requests
 import secrets
+import time
+from collections import defaultdict
 from datetime import date
 
 from sqlalchemy import (
@@ -520,7 +522,26 @@ def summarize_ai(document_text):
     except Exception as error:
         return f"Summary failed: {error}"
 
+QUESTION_TIMESTAMPS = defaultdict(list)
+RATE_LIMIT_SECONDS = 60
+RATE_LIMIT_MAX = 5
 
+
+def is_rate_limited(user_id):
+    now = time.time()
+    timestamps = QUESTION_TIMESTAMPS[user_id]
+
+    QUESTION_TIMESTAMPS[user_id] = [
+        timestamp
+        for timestamp in timestamps
+        if now - timestamp < RATE_LIMIT_SECONDS
+    ]
+
+    if len(QUESTION_TIMESTAMPS[user_id]) >= RATE_LIMIT_MAX:
+        return True
+
+    QUESTION_TIMESTAMPS[user_id].append(now)
+    return False
 def safe(value):
     return html.escape(str(value))
 
@@ -1176,7 +1197,14 @@ def ask(request: Request, question: str = Form(...)):
         """
 
         return base_page("Limit reached", content)
+    if is_rate_limited(user.id):
+        content = """
+        <h1>Too many requests</h1>
+        <p>Please wait a minute before asking another question.</p>
+        <a href="/workspace">Back to workspace</a>
+        """
 
+        return base_page("Rate limit", content)
     with engine.connect() as connection:
         docs = connection.execute(
             text("""
