@@ -729,11 +729,13 @@ def login(email: str = Form(...), password: str = Form(...)):
 
     response = RedirectResponse(url="/workspace", status_code=303)
 
-    response.set_cookie(
+        response.set_cookie(
         key="makk_session",
         value=token,
         httponly=True,
-        samesite="lax"
+        samesite="lax",
+        secure=True,
+        max_age=60 * 60 * 24 * 7
     )
 
     return response
