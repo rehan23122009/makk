@@ -1599,7 +1599,14 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
 
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    if is_rate_limited(user.id):
+        content = """
+        <h1>Too many requests</h1>
+        <p>Please wait a minute before asking another question.</p>
+        <a href="/workspace">Back to workspace</a>
+        """
 
+        return base_page("Rate limit", content)
     if get_question_count(user.id) >= 10:
         content = """
         <h1>Daily limit reached</h1>
@@ -1712,7 +1719,14 @@ def document_summary(request: Request, doc_id: int):
 
     if not doc:
         return RedirectResponse(url="/workspace", status_code=303)
+    if is_rate_limited(user.id):
+        content = """
+        <h1>Too many requests</h1>
+        <p>Please wait a minute before requesting another summary.</p>
+        <a href="/workspace">Back to workspace</a>
+        """
 
+        return base_page("Rate limit", content)
     summary = summarize_ai(doc.text)
 
     content = f"""
