@@ -1067,7 +1067,7 @@ def workspace(request: Request):
     <div class="card">
       <h2>Your plan</h2>
       <p>Documents: {len(docs)} / 3</p>
-      <p>Questions used today: {questions_used} / 30</p>
+      <p>Questions used today: {questions_used} / 10</p>
     </div>
 
     <h2>Your documents</h2>
