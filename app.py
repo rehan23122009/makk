@@ -1614,6 +1614,25 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
         """
 
         return base_page("Rate limit", content)
+            question = question.strip()
+
+    if not question:
+        content = """
+        <h1>Question required</h1>
+        <p>Please enter a question.</p>
+        <a href="/workspace">Back to workspace</a>
+        """
+
+        return base_page("Question required", content)
+
+    if len(question) > 2000:
+        content = """
+        <h1>Question too long</h1>
+        <p>Please keep your question under 2000 characters.</p>
+        <a href="/workspace">Back to workspace</a>
+        """
+
+        return base_page("Question too long", content)
     if get_question_count(user.id) >= 10:
         content = """
         <h1>Daily limit reached</h1>
