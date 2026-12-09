@@ -1614,15 +1614,15 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
         """
 
         return base_page("Rate limit", content)
+            if get_question_count(user.id) >= 10:
                 if get_question_count(user.id) >= 10:
-    if get_question_count(user.id) >= 10:
-        content = """
-        <h1>Daily limit reached</h1>
-        <p>You have used 10 questions today.</p>
-        <a href="/pricing">View pricing</a>
+                content = """
+                <h1>Daily limit reached</h1>
+                <p>You have used 10 questions today.</p>
+                <a href="/pricing">View pricing</a>
         """
 
-        return base_page("Limit reached", content)
+                return base_page("Limit reached", content)
 
     with engine.connect() as connection:
         doc = connection.execute(
