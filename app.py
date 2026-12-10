@@ -1602,7 +1602,7 @@ def document_preview(request: Request, doc_id: int):
 
 @app.post("/document/{doc_id}/ask", response_class=HTMLResponse)
 def ask_document(request: Request, doc_id: int, question: str = Form(...)):
-        user = get_current_user(request)
+    user = get_current_user(request)
 
     if not user:
         return RedirectResponse(url="/", status_code=303)
