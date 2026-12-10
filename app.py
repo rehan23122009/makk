@@ -1602,20 +1602,18 @@ def document_preview(request: Request, doc_id: int):
 
 @app.post("/document/{doc_id}/ask", response_class=HTMLResponse)
 def ask_document(request: Request, doc_id: int, question: str = Form(...)):
-    user = get_current_user(request)
+        user = get_current_user(request)
 
-if not user:
-    return RedirectResponse(url="/", status_code=303)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
 
-if is_rate_limited(user.id):
-    content = """
-    <h1>Too many requests</h1>
-    <p>Please wait a minute before asking another question.</p>
-    <a href="/workspace">Back to workspace</a>
-    """
-
+    if is_rate_limited(user.id):
+        content = """
+        <h1>Too many requests</h1>
+        <p>Please wait a minute before asking another question.</p>
+        <a href="/workspace">Back to workspace</a>
+        """
         return base_page("Rate limit", content)
-
     if get_question_count(user.id) >= 10:
         content = """
         <h1>Daily limit reached</h1>
