@@ -1604,14 +1604,15 @@ def document_preview(request: Request, doc_id: int):
 def ask_document(request: Request, doc_id: int, question: str = Form(...)):
     user = get_current_user(request)
 
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-        if is_rate_limited(user.id):
-        content = """
-        <h1>Too many requests</h1>
-        <p>Please wait a minute before asking another question.</p>
-        <a href="/workspace">Back to workspace</a>
-        """
+if not user:
+    return RedirectResponse(url="/", status_code=303)
+
+if is_rate_limited(user.id):
+    content = """
+    <h1>Too many requests</h1>
+    <p>Please wait a minute before asking another question.</p>
+    <a href="/workspace">Back to workspace</a>
+    """
 
         return base_page("Rate limit", content)
 
