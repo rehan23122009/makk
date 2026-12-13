@@ -160,7 +160,7 @@ def get_current_user(request):
     with engine.connect() as connection:
         user = connection.execute(
             text("""
-                SELECT users.id, users.email
+                SELECT users.id, users.email, users.is_admin
                 FROM sessions
                 JOIN users ON users.id = sessions.user_id
                 WHERE sessions.token = :token
@@ -169,7 +169,9 @@ def get_current_user(request):
         ).fetchone()
 
     return user
-
+def is_admin_user(request):
+    user = get_current_user(request)
+    return user is not None and user.is_admin
 
 def get_question_count(user_id):
     with engine.connect() as connection:
