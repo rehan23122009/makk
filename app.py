@@ -1830,12 +1830,7 @@ def logout(request: Request):
     response.delete_cookie("makk_session")
 
     return response
-    @app.get("/whoami")
-def whoami(request: Request):
-    user = get_current_user(request)
-    if user is None:
-        return {"user": None}
-    return {"email": user.email, "is_admin": user.is_admin}
+    
 @app.get("/admin")
 def admin_page(request: Request):
     if not is_admin_user(request):
