@@ -10,7 +10,7 @@ import secrets
 import time
 from collections import defaultdict
 from datetime import date
-
+from fastapi import HTTPException
 from sqlalchemy import (
     create_engine,
     text,
@@ -1830,3 +1830,24 @@ def logout(request: Request):
     response.delete_cookie("makk_session")
 
     return response
+@app.get("/admin")
+def admin_page(request: Request):
+    if not is_admin_user(request):
+        raise HTTPException(status_code=404)
+    with engine.connect() as connection:
+        users = connection.execute(
+            text("SELECT id, email, is_admin FROM users ORDER BY id")
+        ).fetchall()
+    rows = "".join(
+        f"<tr><td>{u.id}</td><td>{u.email}</td><td>{u.is_admin}</td></tr>"
+        for u in users
+    )
+    content = f"""
+    <h2>Admin Panel</h2>
+    <table>
+      <tr><th>ID</th><th>Email</th><th>Admin</th></tr>
+      {rows}
+    </table>
+    <a href="/workspace">Back to workspace</a>
+    """
+    return base_page("Admin", content)
