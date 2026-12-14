@@ -1731,6 +1731,7 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
     </div>
 
     <a href="/workspace">Back to workspace</a>
+        <p><a href="/document/{doc.id}/summary">View document summary</a></p>
     """
 
     return base_page("MAKK Document", content)
