@@ -1238,7 +1238,7 @@ def ask(request: Request, question: str = Form(...)):
         answer = "Please upload documents first."
         sources = ""
 
-        else:
+    else:
         context, used_documents = get_best_context(docs, question)
 
         try:
