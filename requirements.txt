@@ -8,3 +8,4 @@ python-multipart==0.0.12
 passlib[bcrypt]
 pyotp
 itsdangerous
+slowapi
