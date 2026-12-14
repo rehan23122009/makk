@@ -1238,10 +1238,18 @@ def ask(request: Request, question: str = Form(...)):
         answer = "Please upload documents first."
         sources = ""
 
-    else:
+        else:
         context, used_documents = get_best_context(docs, question)
 
-        answer = ask_ai(question, context)
+        try:
+            answer = ask_ai(question, context)
+        except Exception:
+            content = """
+            <h1>AI is busy</h1>
+            <p>We could not get an answer right now. Please try again in a minute.</p>
+            <a href="/workspace">Back to workspace</a>
+            """
+            return base_page("AI unavailable", content)
 
         sources = "<br>".join(
             safe(document_name)
@@ -1652,9 +1660,17 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
     if not doc:
         return RedirectResponse(url="/workspace", status_code=303)
 
-    context = f"Document: {doc.name}\n{doc.text[:12000]}"
+        context = f"Document: {doc.name}\n{doc.text[:12000]}"
 
-    answer = ask_ai(question, context)
+    try:
+        answer = ask_ai(question, context)
+    except Exception:
+        content = """
+        <h1>AI is busy</h1>
+        <p>We could not get an answer right now. Please try again in a minute.</p>
+        <a href="/workspace">Back to workspace</a>
+        """
+        return base_page("AI unavailable", content)
 
     increase_question_count(user.id)
 
