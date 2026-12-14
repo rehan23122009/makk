@@ -1246,7 +1246,7 @@ def ask(request: Request, question: str = Form(...)):
         try:
             answer = ask_ai(question, context)
         except Exception:
-                    logger.exception("ask_ai failed")
+            logger.exception("ask_ai failed")
             content = """
             <h1>AI is busy</h1>
             <p>We could not get an answer right now. Please try again in a minute.</p>
