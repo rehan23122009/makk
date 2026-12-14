@@ -1370,7 +1370,7 @@ def pricing():
       <h2>Free</h2>
       <p>$0 / month</p>
       <p>3 documents</p>
-      <p>30 questions per day</p>
+      <p>10 questions per day</p>
       <p><strong>Available now</strong></p>
     </div>
 
