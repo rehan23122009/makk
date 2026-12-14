@@ -1767,7 +1767,7 @@ def document_summary(request: Request, doc_id: int):
         """
 
         return base_page("Rate limit", content)
-        summary = summarize_ai(doc.text)
+    summary = summarize_ai(doc.text)
     content = f"""
     <h1>Document summary</h1>
 
