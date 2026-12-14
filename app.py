@@ -728,7 +728,8 @@ def home():
 
 
 @app.post("/login")
-def login(email: str = Form(...), password: str = Form(...)):
+@limiter.limit("5/minute")
+def login(request: Request, email: str = Form(...), password: str = Form(...)):
     with engine.connect() as connection:
         user = connection.execute(
             text("""
@@ -1197,6 +1198,7 @@ def upload(request: Request, files: list[UploadFile] = File(...)):
 
 
 @app.post("/ask", response_class=HTMLResponse)
+@limiter.limit("10/minute")
 def ask(request: Request, question: str = Form(...)):
     user = get_current_user(request)
 
