@@ -1665,16 +1665,16 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
 
         context = f"Document: {doc.name}\n{doc.text[:12000]}"
 
-    try:
-        answer = ask_ai(question, context)
+        try:
+            answer = ask_ai(question, context)
         except Exception:
-        logger.exception("ask_ai failed")
-        content = """
-        <h1>AI is busy</h1>
+            logger.exception("ask_ai failed")
+            content = """
+            <h1>AI is busy</h1>
         <p>We could not get an answer right now. Please try again in a minute.</p>
         <a href="/workspace">Back to workspace</a>
         """
-        return base_page("AI unavailable", content)
+            return base_page("AI unavailable", content)
 
     increase_question_count(user.id)
 
