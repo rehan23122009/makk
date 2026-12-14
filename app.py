@@ -51,7 +51,7 @@ async def security_headers(request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
     return response
-engine = create_engine(
+
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
