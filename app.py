@@ -1762,8 +1762,15 @@ def document_summary(request: Request, doc_id: int):
         """
 
         return base_page("Rate limit", content)
-    summary = summarize_ai(doc.text)
-
+        try:
+        summary = summarize_ai(doc.text)
+    except Exception:
+        content = """
+        <h1>Summary unavailable</h1>
+        <p>Please try again in a minute.</p>
+        <a href="/workspace">Back to workspace</a>
+        """
+        return base_page("Summary unavailable", content)
     content = f"""
     <h1>Document summary</h1>
 
