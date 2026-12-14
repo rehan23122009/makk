@@ -1762,7 +1762,7 @@ def document_summary(request: Request, doc_id: int):
         """
 
         return base_page("Rate limit", content)
-        try:
+    try:
         summary = summarize_ai(doc.text)
     except Exception:
         content = """
