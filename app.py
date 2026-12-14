@@ -5,6 +5,7 @@ import hashlib
 import html
 import io
 import os
+import logging
 import requests
 import secrets
 import time
@@ -28,6 +29,7 @@ from sqlalchemy import (
 )
 
 app = FastAPI()
+logger = logging.getLogger("makk")
 limiter = Limiter(key_func=get_remote_address)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -1244,6 +1246,7 @@ def ask(request: Request, question: str = Form(...)):
         try:
             answer = ask_ai(question, context)
         except Exception:
+                    logger.exception("ask_ai failed")
             content = """
             <h1>AI is busy</h1>
             <p>We could not get an answer right now. Please try again in a minute.</p>
@@ -1664,7 +1667,8 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
 
     try:
         answer = ask_ai(question, context)
-    except Exception:
+        except Exception:
+        logger.exception("ask_ai failed")
         content = """
         <h1>AI is busy</h1>
         <p>We could not get an answer right now. Please try again in a minute.</p>
@@ -1764,7 +1768,8 @@ def document_summary(request: Request, doc_id: int):
         return base_page("Rate limit", content)
     try:
         summary = summarize_ai(doc.text)
-    except Exception:
+        except Exception:
+        logger.exception("summarize_ai failed")
         content = """
         <h1>Summary unavailable</h1>
         <p>Please try again in a minute.</p>
