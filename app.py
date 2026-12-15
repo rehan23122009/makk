@@ -676,9 +676,11 @@ def base_page(title, content, description="Upload a PDF and ask anything. MAKK a
         <meta name="description" content="{html.escape(str(description))}">
     <meta property="og:title" content="{html.escape(str(title))}">
 <meta property="og:description" content="{html.escape(str(description))}">
+<meta property="og:image" content="https://makk.onrender.com/og.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MAKK">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://makk.onrender.com/og.png">
 <meta name="twitter:title" content="{html.escape(str(title))}">
 <meta name="twitter:description" content="{html.escape(str(description))}">
         <meta name="viewport" content="width=device-width, initial-scale=1">
