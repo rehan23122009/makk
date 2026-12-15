@@ -675,6 +675,13 @@ def base_page(title, content, description="Upload a PDF and ask anything. MAKK a
       <meta name="google-site-verification" content="MbJGkEYfIHOXXRMTpqWroKUcQ8pfcasQPFyimsXESkQ" />
                 <title>{html.escape(str(title))}</title>
         <meta name="description" content="{html.escape(str(description))}">
+    <meta property="og:title" content="{html.escape(str(title))}">
+<meta property="og:description" content="{html.escape(str(description))}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MAKK">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{html.escape(str(title))}">
+<meta name="twitter:description" content="{html.escape(str(description))}">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         {css}
       </head>
