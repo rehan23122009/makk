@@ -699,17 +699,23 @@ def base_page(title, content, description="Upload a PDF and ask anything. MAKK a
       <head>
       <meta name="google-site-verification" content="MbJGkEYfIHOXXRMTpqWroKUcQ8pfcasQPFyimsXESkQ" />
                 <title>{html.escape(str(title))}</title>
-        <meta name="description" content="MAKK plans: free for 3 documents and 10 questions a day, Team $9/user, Business $19/user. Start free, no card needed.">
-    <meta property="og:title" content="{html.escape(str(title))}">
+      <meta name="google-site-verification" content="MbJGkEYfIHOXXRMTpqWroKUcQ8pfcasQPFyimsXESkQ" />
+<title>{html.escape(str(title))}</title>
+<meta name="description" content="MAKK plans: free for 3 documents and 10 questions a day, Team $9/user, Business $19/user. Start free, no card needed.">
+<meta property="og:title" content="{html.escape(str(title))}">
 <meta property="og:description" content="MAKK plans: free for 3 documents and 10 questions a day, Team $9/user, Business $19/user. Start free, no card needed.">
 <meta property="og:image" content="https://makk.onrender.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/png">
+<meta property="og:url" content="{request.url}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MAKK">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://makk.onrender.com/og.png">
 <meta name="twitter:title" content="{html.escape(str(title))}">
 <meta name="twitter:description" content="MAKK plans: free for 3 documents and 10 questions a day, Team $9/user, Business $19/user. Start free, no card needed.">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
         {css}
       </head>
       <body>
