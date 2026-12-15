@@ -1,6 +1,5 @@
 from fastapi import FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from pypdf import PdfReader
+from fastapi.responses import HTMLResponse, RedirectResponse, Response, FileResponse
 import hashlib
 import html
 import io
@@ -753,6 +752,9 @@ Disallow: /logout
 Sitemap: https://makk.onrender.com/sitemap.xml
 """
     return Response(content=content, media_type="text/plain")
+@app.get("/og.png")
+def og_image():
+    return FileResponse("image.png")
 @app.get("/sitemap.xml")
 def sitemap_xml():
     pages = ["", "/pricing", "/privacy", "/terms", "/security"]
