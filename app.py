@@ -672,6 +672,7 @@ def base_page(title, content):
         return f"""
     <html>
       <head>
+      <meta name="google-site-verification" content="MbJGkEYfIHOXXRMTpqWroKUcQ8pfcasQPFyimsXESkQ" />
         <title>{html.escape(str(title))}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         {css}
