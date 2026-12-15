@@ -1437,7 +1437,7 @@ def pricing():
     <p class="muted">Need help? Email us at <a href="mailto:techofficialrehan@gmail.com">techofficialrehan@gmail.com</a></p>
     """
 
-        return base_page(
+    return base_page(
         "MAKK Pricing — Free, Team and Business plans",
         content,
         "Compare MAKK plans: free for 3 documents and 10 questions a day, Team at $9/user and Business at $19/user. Start free, no card needed."
