@@ -9,8 +9,10 @@ import requests
 import secrets
 import time
 from collections import defaultdict
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from datetime import date
 from fastapi import HTTPException
+from fastapi import Request
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
@@ -28,6 +30,30 @@ from sqlalchemy import (
 )
 
 app = FastAPI()
+@app.exception_handler(StarletteHTTPException)
+async def custom_http_exception_handler(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == 404:
+        return HTMLResponse(
+            base_page(
+                title="Page not found — MAKK",
+                content="""
+                <div class="card">
+                  <h1>404 — Page not found</h1>
+                  <p>Sorry, we couldn't find that page. It may have moved, or the link is wrong.</p>
+                  <a class="button" href="/">Back to home</a>
+                  <a class="button" href="/pricing">See pricing</a>
+                </div>
+                """,
+            ),
+            status_code=404,
+        )
+    return HTMLResponse(
+        base_page(
+            title="Something went wrong — MAKK",
+            content=f'<div class="card"><h1>{exc.status_code}</h1><p>{html.escape(str(exc.detail))}</p><a class="button" href="/">Back to home</a></div>',
+        ),
+        status_code=exc.status_code,
+    )
 logger = logging.getLogger("makk")
 limiter = Limiter(key_func=get_remote_address)
 app.state.limiter = limiter
