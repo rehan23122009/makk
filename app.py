@@ -1,5 +1,5 @@
 from fastapi import FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse, Response, FileResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response, FileResponse, PlainTextResponse
 import hashlib
 import html
 import io
@@ -797,6 +797,21 @@ def sitemap_xml():
         "</urlset>"
     )
     return Response(content=content, media_type="application/xml")
+@app.get("/robots.txt", response_class=PlainTextResponse)
+def robots_txt():
+    return """User-agent: *
+Allow: /
+
+Sitemap: https://makk.onrender.com/sitemap.xml
+"""
+@app.get("/sitemap.xml")
+def sitemap_xml():
+    base = "https://makk.onrender.com"
+    pages = ["", "/search", "/pricing", "/privacy", "/terms", "/security"]
+    urls = "".join(f"<url><loc>{base}{p}</loc></url>" for p in pages)
+    xml = '<?xml version="1.0" encoding="UTF-8"?>' \
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + '</urlset>'
+    return Response(content=xml, media_type="application/xml")
 @app.post("/login")
 @limiter.limit("5/minute")
 def login(request: Request, email: str = Form(...), password: str = Form(...)):
