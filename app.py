@@ -566,7 +566,7 @@ def safe(value):
     return html.escape(str(value))
 
 
-def base_page(title, content):
+def base_page(title, content, description="Upload a PDF and ask anything. MAKK answers in English, Bengali, Hindi and more, with a summary you can download."):
         css = """
     <style>
       * { box-sizing: border-box; }
@@ -673,7 +673,8 @@ def base_page(title, content):
     <html>
       <head>
       <meta name="google-site-verification" content="MbJGkEYfIHOXXRMTpqWroKUcQ8pfcasQPFyimsXESkQ" />
-        <title>{html.escape(str(title))}</title>
+                <title>{html.escape(str(title))}</title>
+        <meta name="description" content="{html.escape(str(description))}">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         {css}
       </head>
@@ -1436,7 +1437,11 @@ def pricing():
     <p class="muted">Need help? Email us at <a href="mailto:techofficialrehan@gmail.com">techofficialrehan@gmail.com</a></p>
     """
 
-    return base_page("MAKK Pricing", content)
+        return base_page(
+        "MAKK Pricing — Free, Team and Business plans",
+        content,
+        "Compare MAKK plans: free for 3 documents and 10 questions a day, Team at $9/user and Business at $19/user. Start free, no card needed."
+)
 
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy():
