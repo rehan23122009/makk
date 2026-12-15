@@ -731,8 +731,33 @@ def home():
     """
 
     return base_page("MAKK Login", content)
+@app.get("/robots.txt")
+def robots_txt():
+    content = """User-agent: *
+Allow: /
+Disallow: /workspace
+Disallow: /document/
+Disallow: /admin
+Disallow: /login
+Disallow: /logout
 
-
+Sitemap: https://makk.onrender.com/sitemap.xml
+"""
+    return Response(content=content, media_type="text/plain")
+@app.get("/sitemap.xml")
+def sitemap_xml():
+    pages = ["", "/pricing", "/privacy", "/terms", "/security"]
+    urls = "".join(
+        f"<url><loc>https://makk.onrender.com{p}</loc></url>"
+        for p in pages
+    )
+    content = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        + urls +
+        "</urlset>"
+    )
+    return Response(content=content, media_type="application/xml")
 @app.post("/login")
 @limiter.limit("5/minute")
 def login(request: Request, email: str = Form(...), password: str = Form(...)):
