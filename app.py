@@ -744,16 +744,17 @@ def base_page(title, content, description="Upload a PDF and ask anything. MAKK a
 </div>
 
 <script>
-(function () {
+(function () {{
   var bar = document.getElementById('cookie-bar');
   if (!bar) return;
   if (localStorage.getItem('makk_cookie_ok') === '1') return;
   bar.style.display = 'block';
-  document.getElementById('cookie-accept').addEventListener('click', function () {
+  document.getElementById('cookie-accept').addEventListener('click', function () {{
     localStorage.setItem('makk_cookie_ok', '1');
-    bar.style.display = 'none';
+        bar.style.display = 'none';
+  }});
   });
-})();
+}})();
 </script>
       </body>
     </html>
