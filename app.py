@@ -1129,8 +1129,14 @@ def signup_page():
     return base_page("MAKK Signup", content)
 
 
-@app.post("/signup")
-def signup(email: str = Form(...), password: str = Form(...)):
+
+
+    @app.post("/signup")
+def signup(
+    email: str = Form(...),
+    password: str = Form(...),
+    turnstile: str = Form("", alias="cf-turnstile-response"),
+):
     email = clean_text(email, 254).lower()
 
     if not valid_email(email):
@@ -1139,6 +1145,9 @@ def signup(email: str = Form(...), password: str = Form(...)):
         return error_page("Password must be at least 8 characters.")
     if len(password) > 200:
         return error_page("Password is too long.")
+
+    if not verify_turnstile(turnstile):
+        return error_page("Please complete the verification.")
 
     with engine.begin() as connection:
         existing = connection.execute(
@@ -1167,7 +1176,7 @@ def signup(email: str = Form(...), password: str = Form(...)):
                 "email": email,
                 "password_hash": hash_password(password)
             }
-)
+        )
 
     content = """
     <h2>Account created</h2>
