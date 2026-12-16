@@ -726,6 +726,7 @@ def base_page(title, content, description="Upload a PDF and ask anything. MAKK a
 <meta name="twitter:description" content="MAKK plans: free for 3 documents and 10 questions a day, Team $9/user, Business $19/user. Start free, no card needed.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
         {css}
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
       </head>
       <body>
         <div class="topbar">
