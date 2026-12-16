@@ -876,8 +876,7 @@ def login(
     turnstile: str = Form("", alias="cf-turnstile-response"),
 ):
     email = clean_text(email).lower()
-if len(email) > 254:
-    return error_page("Invalid input.")
+
 
     if not valid_email(email):
         return error_page("Please enter a valid email address.")
