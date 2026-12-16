@@ -798,12 +798,13 @@ def home():
     <h1>MAKK</h1>
     <p>Your company AI knowledge assistant</p>
 
-    <div class="card">
+        <div class="card">
       <form action="/login" method="post">
         <p>Email</p>
         <input name="email" type="email" required>
         <p>Password</p>
         <input name="password" type="password" required>
+        <div class="cf-turnstile" data-sitekey="0x4AAAAAAGyWGk_EzFI169j9"></div>
         <button type="submit">Login</button>
       </form>
     </div>
@@ -1103,12 +1104,13 @@ def signup_page():
     content = """
     <h1>Create MAKK account</h1>
 
-    <div class="card">
+        <div class="card">
       <form action="/signup" method="post">
         <p>Email</p>
         <input name="email" type="email" required>
         <p>Password</p>
         <input name="password" type="password" minlength="8" required>
+        <div class="cf-turnstile" data-sitekey="0x4AAAAAAGyWGk_EzFI169j9"></div>
         <button type="submit">Create account</button>
       </form>
     </div>
