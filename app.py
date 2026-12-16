@@ -869,14 +869,22 @@ def sitemap_xml():
     return Response(content=xml, media_type="application/xml")
 @app.post("/login")
 @limiter.limit("5/minute")
-def login(request: Request, email: str = Form(...), password: str = Form(...)):
-    email = clean_text(form.get("email", ""), 254)
-    password = form.get("password", "")
+def login(
+    request: Request,
+    email: str = Form(...),
+    password: str = Form(...),
+    turnstile: str = Form("", alias="cf-turnstile-response"),
+):
+    email = clean_text(email, 254).lower()
 
     if not valid_email(email):
         return error_page("Please enter a valid email address.")
     if len(password) > 200:
         return error_page("Invalid input.")
+
+    if not verify_turnstile(turnstile):
+        return error_page("Please complete the verification.")
+
     with engine.connect() as connection:
         user = connection.execute(
             text("""
