@@ -1130,8 +1130,7 @@ def signup_page():
 
 
 
-
-    @app.post("/signup")
+@app.post("/signup")
 def signup(
     email: str = Form(...),
     password: str = Form(...),
