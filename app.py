@@ -7,6 +7,7 @@ import os
 import logging
 import requests
 import secrets
+import traceback
 import time
 from collections import defaultdict
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -2059,3 +2060,9 @@ def admin_page(request: Request):
     <a href="/workspace">Back to workspace</a>
     """
     return base_page("Admin", content)
+@app.exception_handler(Exception)
+async def show_error(request: Request, exc: Exception):
+    return PlainTextResponse(
+        traceback.format_exc(),
+        status_code=500
+)
