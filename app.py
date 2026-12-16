@@ -37,6 +37,21 @@ def clean_text(value: str, max_len: int) -> str:
     return (value or "").strip()[:max_len]
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
+def verify_turnstile(token: str) -> bool:
+    if not token:
+        return False
+    try:
+        r = requests.post(
+            "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+            data={
+                "secret": os.getenv("TURNSTILE_SECRET", ""),
+                "response": token,
+            },
+            timeout=5,
+        )
+        return r.json().get("success", False)
+    except Exception:
+        return False
 def error_page(msg: str):
     return base_page("Error", f"<h2>Something went wrong</h2><p>{msg}</p><a href='/'>Go back</a>")
 app = FastAPI()
