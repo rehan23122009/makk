@@ -733,6 +733,28 @@ def base_page(title, content, description="Upload a PDF and ask anything. MAKK a
             <a href="/security">Security</a>
           </div>
         </div>
+        <div id="cookie-bar" style="display:none;position:fixed;bottom:0;left:0;right:0;background:#111827;color:#f9fafb;padding:16px 20px;font-size:14px;z-index:9999;box-shadow:0 -2px 12px rgba(0,0,0,.15);">
+  <div style="max-width:900px;margin:0 auto;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+    <span style="flex:1;min-width:240px;">
+      MAKK uses essential cookies to keep you signed in and remember your preferences.
+      <a href="/privacy" style="color:#93c5fd;text-decoration:underline;">Learn more</a>
+    </span>
+    <button id="cookie-accept" style="background:#2563eb;color:#fff;border:none;padding:9px 22px;border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;">Got it</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var bar = document.getElementById('cookie-bar');
+  if (!bar) return;
+  if (localStorage.getItem('makk_cookie_ok') === '1') return;
+  bar.style.display = 'block';
+  document.getElementById('cookie-accept').addEventListener('click', function () {
+    localStorage.setItem('makk_cookie_ok', '1');
+    bar.style.display = 'none';
+  });
+})();
+</script>
       </body>
     </html>
     """
