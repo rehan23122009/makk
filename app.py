@@ -875,6 +875,7 @@ def login(
     password: str = Form(...),
     turnstile: str = Form("", alias="cf-turnstile-response"),
 ):
+    try:
     email = clean_text(email, 254).lower()
 
     if not valid_email(email):
@@ -901,7 +902,7 @@ def login(
         <p>Wrong email or password.</p>
         <a href="/">Try again</a>
         """
-
+   except Exception 
         return base_page("Login failed", content)
 
     token = secrets.token_hex(32)
