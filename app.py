@@ -1544,7 +1544,13 @@ def privacy():
 
     <h2>Data deletion</h2>
     <p>You can delete uploaded documents from your workspace. You may also contact us to request account deletion.</p>
-
+    <h2>Cookies</h2>
+<p>MAKK uses only essential cookies. These keep you signed in, remember
+your preferences, and help protect your account from unauthorized access.</p>
+<p>We do not use advertising, analytics, or third-party tracking cookies.
+We do not sell your data to anyone.</p>
+<p>You can clear or block cookies in your browser settings at any time.
+Blocking essential cookies may prevent you from staying signed in.</p>
     <h2>Contact</h2>
     <p>For privacy questions, contact: support@makk.ai</p>
 
