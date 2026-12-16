@@ -28,7 +28,17 @@ from sqlalchemy import (
     DateTime,
     func,
 )
+import re
 
+def valid_email(email: str) -> bool:
+    return bool(re.match(r"^[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}$", email.strip()))
+
+def clean_text(value: str, max_len: int) -> str:
+    return (value or "").strip()[:max_len]
+
+MAX_FILE_SIZE = 10 * 1024 * 1024
+def error_page(msg: str):
+    return base_page("Error", f"<h2>Something went wrong</h2><p>{msg}</p><a href='/'>Go back</a>")
 app = FastAPI()
 @app.exception_handler(StarletteHTTPException)
 async def custom_http_exception_handler(request: Request, exc: StarletteHTTPException):
@@ -843,6 +853,13 @@ def sitemap_xml():
 @app.post("/login")
 @limiter.limit("5/minute")
 def login(request: Request, email: str = Form(...), password: str = Form(...)):
+    email = clean_text(form.get("email", ""), 254)
+    password = form.get("password", "")
+
+    if not valid_email(email):
+        return error_page("Please enter a valid email address.")
+    if len(password) > 200:
+        return error_page("Invalid input.")
     with engine.connect() as connection:
         user = connection.execute(
             text("""
@@ -1088,6 +1105,15 @@ def signup_page():
 
 @app.post("/signup")
 def signup(email: str = Form(...), password: str = Form(...)):
+    email = clean_text(email, 254).lower()
+
+    if not valid_email(email):
+        return error_page("Please enter a valid email address.")
+    if len(password) < 8:
+        return error_page("Password must be at least 8 characters.")
+    if len(password) > 200:
+        return error_page("Password is too long.")
+
     with engine.begin() as connection:
         existing = connection.execute(
             text("""
@@ -1115,7 +1141,7 @@ def signup(email: str = Form(...), password: str = Form(...)):
                 "email": email,
                 "password_hash": hash_password(password)
             }
-        )
+)
 
     content = """
     <h2>Account created</h2>
