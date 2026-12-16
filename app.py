@@ -7,7 +7,6 @@ import os
 import logging
 import requests
 import secrets
-import traceback
 import time
 from collections import defaultdict
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -876,7 +875,9 @@ def login(
     password: str = Form(...),
     turnstile: str = Form("", alias="cf-turnstile-response"),
 ):
-    email = clean_text(email, 254).lower()
+    email = clean_text(email).lower()
+if len(email) > 254:
+    return error_page("Invalid input.")
 
     if not valid_email(email):
         return error_page("Please enter a valid email address.")
@@ -2060,9 +2061,4 @@ def admin_page(request: Request):
     <a href="/workspace">Back to workspace</a>
     """
     return base_page("Admin", content)
-@app.exception_handler(Exception)
-async def show_error(request: Request, exc: Exception):
-    return PlainTextResponse(
-        traceback.format_exc(),
-        status_code=500
-)
+
