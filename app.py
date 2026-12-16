@@ -753,7 +753,7 @@ def base_page(title, content, description="Upload a PDF and ask anything. MAKK a
     localStorage.setItem('makk_cookie_ok', '1');
         bar.style.display = 'none';
   }});
-  });
+  }});
 }})();
 </script>
       </body>
