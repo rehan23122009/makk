@@ -1735,8 +1735,24 @@ def confirm_delete(request: Request, doc_id: int):
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
+    with engine.connect() as connection:
+        doc = connection.execute(
+            text("""
+                SELECT name
+                FROM documents
+                WHERE id = :doc_id
+                AND user_id = :user_id
+            """),
+            {
+                "doc_id": doc_id,
+                "user_id": user.id
+            }
+        ).fetchone()
+
+    if not doc:
+        return RedirectResponse(url="/workspace", status_code=303)
+
     with engine.begin() as connection:
-        with engine.begin() as connection:
         connection.execute(
             text("""
                 DELETE FROM questions
@@ -1758,11 +1774,9 @@ def confirm_delete(request: Request, doc_id: int):
                 "doc_id": doc_id,
                 "user_id": user.id
             }
-)
+        )
 
     return RedirectResponse(url="/workspace", status_code=303)
-
-
 @app.get("/document/{doc_id}", response_class=HTMLResponse)
 def document_preview(request: Request, doc_id: int):
     user = get_current_user(request)
