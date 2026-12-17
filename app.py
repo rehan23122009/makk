@@ -1736,6 +1736,18 @@ def confirm_delete(request: Request, doc_id: int):
         return RedirectResponse(url="/", status_code=303)
 
     with engine.begin() as connection:
+        with engine.begin() as connection:
+        connection.execute(
+            text("""
+                DELETE FROM questions
+                WHERE user_id = :user_id
+                AND sources = :sources
+            """),
+            {
+                "user_id": user.id,
+                "sources": safe(doc.name)
+            }
+        )
         connection.execute(
             text("""
                 DELETE FROM documents
@@ -1746,7 +1758,7 @@ def confirm_delete(request: Request, doc_id: int):
                 "doc_id": doc_id,
                 "user_id": user.id
             }
-        )
+)
 
     return RedirectResponse(url="/workspace", status_code=303)
 
