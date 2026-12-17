@@ -1808,12 +1808,22 @@ def document_preview(request: Request, doc_id: int):
     return base_page("MAKK Document", content)
 
 
+      <p><b>File:</b> {safe(doc.name)}</p>
 @app.post("/document/{doc_id}/ask", response_class=HTMLResponse)
 def ask_document(request: Request, doc_id: int, question: str = Form(...)):
     user = get_current_user(request)
 
     if not user:
         return RedirectResponse(url="/", status_code=303)
+
+    question = question.strip()
+    if not question or len(question) > 1000:
+        content = """
+        <h1>Invalid question</h1>
+        <p>Question must be between 1 and 1000 characters.</p>
+        <a href="/workspace">Back to workspace</a>
+        """
+        return base_page("Invalid question", content)
 
     if is_rate_limited(user.id):
         content = """
@@ -1822,13 +1832,13 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
         <a href="/workspace">Back to workspace</a>
         """
         return base_page("Rate limit", content)
+
     if get_question_count(user.id) >= 10:
         content = """
         <h1>Daily limit reached</h1>
         <p>You have used 10 questions today.</p>
         <a href="/pricing">View pricing</a>
         """
-
         return base_page("Limit reached", content)
 
     with engine.connect() as connection:
@@ -1848,18 +1858,18 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
     if not doc:
         return RedirectResponse(url="/workspace", status_code=303)
 
-        context = f"Document: {doc.name}\n{doc.text[:12000]}"
+    context = f"Document: {doc.name}\n{doc.text[:12000]}"
 
-        try:
-            answer = ask_ai(question, context)
-        except Exception:
-            logger.exception("ask_ai failed")
-            content = """
-            <h1>AI is busy</h1>
+    try:
+        answer = ask_ai(question, context)
+    except Exception:
+        logger.exception("ask_ai failed")
+        content = """
+        <h1>AI is busy</h1>
         <p>We could not get an answer right now. Please try again in a minute.</p>
         <a href="/workspace">Back to workspace</a>
         """
-            return base_page("AI unavailable", content)
+        return base_page("AI unavailable", content)
 
     increase_question_count(user.id)
 
@@ -1915,12 +1925,10 @@ def ask_document(request: Request, doc_id: int, question: str = Form(...)):
     </div>
 
     <a href="/workspace">Back to workspace</a>
-        <p><a href="/document/{doc.id}/summary">View document summary</a></p>
+    <p><a href="/document/{doc.id}/summary">View document summary</a></p>
     """
 
     return base_page("MAKK Document", content)
-
-
 @app.get("/document/{doc_id}/summary", response_class=HTMLResponse)
 def document_summary(request: Request, doc_id: int):
     user = get_current_user(request)
