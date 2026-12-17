@@ -1383,7 +1383,7 @@ def ask(request: Request, question: str = Form(...)):
             }
         )
 
-    content = """
+    content = f"""
     <h1>MAKK Answer</h1>
     <div class="card">
       <b>Document:</b>
@@ -1402,9 +1402,9 @@ def ask(request: Request, question: str = Form(...)):
             <button class="button" type="button"
 onclick="
 const answer = document.getElementById('makk-answer');
-const blob = new Blob([answer.innerText], {
+const blob = new Blob([answer.innerText], {{
     type: 'text/plain;charset=utf-8'
-});
+}});
 const url = URL.createObjectURL(blob);
 const link = document.createElement('a');
 link.href = url;
