@@ -806,7 +806,7 @@ def login(
     password: str = Form(...),
     turnstile: str = Form("", alias="cf-turnstile-response"),
 ):
-    email = clean_text(email, 254).lower()
+    email = clean_text(email).lower()
 
     if not valid_email(email):
         return error_page("Please enter a valid email address.")
