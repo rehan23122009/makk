@@ -1383,7 +1383,7 @@ def ask(request: Request, question: str = Form(...)):
             }
         )
 
-    content = f"""
+    content = """
     <h1>MAKK Answer</h1>
     <div class="card">
       <b>Document:</b>
