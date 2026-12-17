@@ -1812,7 +1812,7 @@ def document_preview(request: Request, doc_id: int):
         for line in lines[:15]
     )
 
-    content = f"""
+        content = f"""
     <h1>Document preview</h1>
 
     <div class="card">
@@ -1825,7 +1825,12 @@ def document_preview(request: Request, doc_id: int):
       <p>{preview}</p>
     </div>
 
-    <h2>Ask about this document</h2>
+    <div class="card">
+      <b>Answer:</b>
+      <p>{safe(answer)}</p>
+    </div>
+
+    <h2>Ask again</h2>
     <div class="card">
       <form method="post" action="/document/{doc.id}/ask">
         <input type="text" name="question" placeholder="Ask about this document" required>
@@ -1833,13 +1838,11 @@ def document_preview(request: Request, doc_id: int):
       </form>
     </div>
 
-    <a href="/document/{doc.id}/summary" class="success">Summarize</a>
     <a href="/workspace">Back to workspace</a>
+    <p><a href="/document/{doc.id}/summary">View document summary</a></p>
     """
 
     return base_page("MAKK Document", content)
-
-
       <p><b>File:</b> {safe(doc.name)}</p>
 @app.post("/document/{doc_id}/ask", response_class=HTMLResponse)
 def ask_document(request: Request, doc_id: int, question: str = Form(...)):
