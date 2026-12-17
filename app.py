@@ -11,6 +11,7 @@ import time
 from collections import defaultdict
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from datetime import date
+from pypdf import PdfReader
 from fastapi import HTTPException
 from fastapi import Request
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -2035,9 +2036,11 @@ def download_summary(request: Request, doc_id: int):
 
     if not doc:
         return RedirectResponse(url="/workspace", status_code=303)
+
     if is_rate_limited(user.id):
         return RedirectResponse(url="/workspace", status_code=303)
-        if get_question_count(user.id) >= 10:
+
+    if get_question_count(user.id) >= 10:
         return RedirectResponse(url="/pricing", status_code=303)
 
     try:
@@ -2046,22 +2049,7 @@ def download_summary(request: Request, doc_id: int):
         logger.exception("summarize_ai failed")
         content = """
         <h1>AI is busy</h1>
-        <p>We could not create the summary right now. Please try again in a minute.</p>
-        <a href="/workspace">Back to workspace</a>
-        """
-        return base_page("AI unavailable", content)
-
-    return Response(
-        content=summary,
-        media_type="text/plain",
-        headers={
-            "Content-Disposition": "attachment; filename=makk-summary.txt"
-        }
-)
-        logger.exception("summarize_ai failed")
-        content = """
-        <h1>AI is busy</h1>
-        <p>We could not create the summary right now. Please try again in a minute.</p>
+        <p>We could not create the summary right now.</p>
         <a href="/workspace">Back to workspace</a>
         """
         return base_page("AI unavailable", content)
