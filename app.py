@@ -906,17 +906,14 @@ def login(
 
     token = secrets.token_hex(32)
 
-    with engine.begin() as connection:
-        connection.execute(
-            text("""
-                INSERT INTO sessions (token, user_id)
-                VALUES (:token, :user_id)
-            """),
-            {
-                "token": token,
-                "user_id": user.id
-            }
-        )
+                    with engine.begin() as connection:
+            connection.execute(text("DELETE FROM sessions WHERE expires_at < NOW()"))
+                text("""
+                    INSERT INTO sessions (token, user_id, expires_at)
+                    VALUES (:token, :user_id, NOW() + INTERVAL '7 days')
+                """),
+                {"token": token, "user_id": user.id}
+)
 
     response = RedirectResponse(url="/workspace", status_code=303)
 
