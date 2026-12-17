@@ -1988,7 +1988,10 @@ def download_summary(request: Request, doc_id: int):
 
     if not doc:
         return RedirectResponse(url="/workspace", status_code=303)
-
+    if is_rate_limited(user.id):
+        return RedirectResponse(url="/workspace", status_code=303)
+    if get_question_count(user.id) >= 10:
+        return RedirectResponse(url="/pricing", status_code=303)
         try:
         summary = summarize_ai(doc.text)
     except Exception:
