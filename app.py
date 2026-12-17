@@ -1971,8 +1971,9 @@ def download_summary(request: Request, doc_id: int):
     if get_question_count(user.id) >= 10:
         return RedirectResponse(url="/pricing", status_code=303)
 
-    try:
+        try:
         summary = summarize_ai(doc.text)
+        logger.warning("doc len=%s summary len=%s", len(doc.text or ""), len(summary or ""))
     except Exception:
         logger.exception("summarize_ai failed")
         content = """
@@ -1981,7 +1982,6 @@ def download_summary(request: Request, doc_id: int):
         <a href="/workspace">Back to workspace</a>
         """
         return base_page("AI unavailable", content)
-
     return Response(
         content=summary,
         media_type="text/plain",
