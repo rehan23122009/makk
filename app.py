@@ -1243,7 +1243,9 @@ def workspace(request: Request):
         history_html = f"""
         <h2>Recent questions</h2>
         {history_items}
-        <a href="/clear-history" class="danger">Clear history</a>
+        <form method="post" action="/clear-history" style="display:inline;">
+  <button type="submit" class="danger">Clear history</button>
+</form>
         """
 
     questions_used = get_question_count(user.id)
