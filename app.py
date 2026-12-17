@@ -813,8 +813,8 @@ def login(
     if len(password) > 200:
         return error_page("Invalid input.")
 
-    if not verify_turnstile(turnstile):
-        return error_page("Please complete the verification.")
+#   if not verify_turnstile(turnstile):
+#        return error_page("Please complete the verification.")
 
     with engine.connect() as connection:
         user = connection.execute(
@@ -1077,8 +1077,8 @@ def signup(
     if len(password) > 200:
         return error_page("Password is too long.")
 
-    if not verify_turnstile(turnstile):
-        return error_page("Please complete the verification.")
+#    if not verify_turnstile(turnstile):
+#        return error_page("Please complete the verification.")
 
     with engine.begin() as connection:
         existing = connection.execute(
