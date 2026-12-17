@@ -225,6 +225,7 @@ def get_current_user(request):
                 FROM sessions
                 JOIN users ON users.id = sessions.user_id
                 WHERE sessions.token = :token
+                                AND (expires_at IS NULL OR expires_at > NOW())
             """),
             {"token": token}
         ).fetchone()
