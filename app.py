@@ -1989,7 +1989,16 @@ def download_summary(request: Request, doc_id: int):
     if not doc:
         return RedirectResponse(url="/workspace", status_code=303)
 
-    summary = summarize_ai(doc.text)
+        try:
+        summary = summarize_ai(doc.text)
+    except Exception:
+        logger.exception("summarize_ai failed")
+        content = """
+        <h1>AI is busy</h1>
+        <p>We could not create the summary right now. Please try again in a minute.</p>
+        <a href="/workspace">Back to workspace</a>
+        """
+        return base_page("AI unavailable", content)
 
     return Response(
         content=summary,
