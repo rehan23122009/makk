@@ -1399,7 +1399,23 @@ def ask(request: Request, question: str = Form(...)):
 
       
       <div id="makk-answer" class="answer-box">{safe(answer).replace("**", "").replace("\n- ", "\n• ")}</div>
-            <a class="button" href="#" onclick="...">Download answer</a>
+            <button class="button" type="button"
+onclick="
+const answer = document.getElementById('makk-answer');
+const blob = new Blob([answer.innerText], {
+    type: 'text/plain;charset=utf-8'
+});
+const url = URL.createObjectURL(blob);
+const link = document.createElement('a');
+link.href = url;
+link.download = 'makk-answer.txt';
+document.body.appendChild(link);
+link.click();
+link.remove();
+URL.revokeObjectURL(url);
+">
+Download answer
+</button>
       <a class="button" href="/workspace">Ask another question</a>
     </div>
 
