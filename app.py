@@ -1708,14 +1708,16 @@ def delete_document(request: Request, doc_id: int):
     <p>Are you sure you want to delete:</p>
     <p><b>{safe(document.name)}</b></p>
 
-    <a href="/confirm-delete/{document.id}" class="danger">Yes, delete</a>
+        <form method="post" action="/confirm-delete/{document.id}">
+      <button type="submit" class="danger">Yes, delete</button>
+    </form>
     <a href="/workspace">Cancel</a>
     """
 
     return base_page("Delete document", content)
 
 
-@app.get("/confirm-delete/{doc_id}")
+@app.post("/confirm-delete/{doc_id}")
 def confirm_delete(request: Request, doc_id: int):
     user = get_current_user(request)
 
@@ -2012,7 +2014,7 @@ def download_summary(request: Request, doc_id: int):
     )
 
 
-@app.get("/clear-history")
+@app.post("/clear-history")
 def clear_history(request: Request):
     user = get_current_user(request)
 
