@@ -2081,7 +2081,7 @@ def admin_page(request: Request):
             text("SELECT id, email, is_admin FROM users ORDER BY id")
         ).fetchall()
     rows = "".join(
-        f"<tr><td>{u.id}</td><td>{u.email}</td><td>{u.is_admin}</td></tr>"
+                f"<tr><td>{u.id}</td><td>{safe(u.email)}</td><td>{u.is_admin}</td></tr>"
         for u in users
     )
     content = f"""
