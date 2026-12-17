@@ -1812,7 +1812,7 @@ def document_preview(request: Request, doc_id: int):
         for line in lines[:15]
     )
 
-        content = f"""
+    content = f"""
     <h1>Document preview</h1>
 
     <div class="card">
@@ -1825,10 +1825,7 @@ def document_preview(request: Request, doc_id: int):
       <p>{preview}</p>
     </div>
 
-    <div class="card">
-      <b>Answer:</b>
-      <p>{safe(answer)}</p>
-    </div>
+    
 
     <h2>Ask again</h2>
     <div class="card">
@@ -1843,7 +1840,7 @@ def document_preview(request: Request, doc_id: int):
     """
 
     return base_page("MAKK Document", content)
-      <p><b>File:</b> {safe(doc.name)}</p>
+      
 @app.post("/document/{doc_id}/ask", response_class=HTMLResponse)
 def ask_document(request: Request, doc_id: int, question: str = Form(...)):
     user = get_current_user(request)
@@ -2040,11 +2037,27 @@ def download_summary(request: Request, doc_id: int):
         return RedirectResponse(url="/workspace", status_code=303)
     if is_rate_limited(user.id):
         return RedirectResponse(url="/workspace", status_code=303)
-    if get_question_count(user.id) >= 10:
+        if get_question_count(user.id) >= 10:
         return RedirectResponse(url="/pricing", status_code=303)
-        try:
+
+    try:
         summary = summarize_ai(doc.text)
     except Exception:
+        logger.exception("summarize_ai failed")
+        content = """
+        <h1>AI is busy</h1>
+        <p>We could not create the summary right now. Please try again in a minute.</p>
+        <a href="/workspace">Back to workspace</a>
+        """
+        return base_page("AI unavailable", content)
+
+    return Response(
+        content=summary,
+        media_type="text/plain",
+        headers={
+            "Content-Disposition": "attachment; filename=makk-summary.txt"
+        }
+)
         logger.exception("summarize_ai failed")
         content = """
         <h1>AI is busy</h1>
