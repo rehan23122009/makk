@@ -1380,8 +1380,14 @@ def upload(request: Request, files: list[UploadFile] = File(...)):
 def ask(request: Request, question: str = Form(...)):
     user = get_current_user(request)
 
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+        question = question.strip()
+    if not question or len(question) > 1000:
+        content = """
+        <h1>Invalid question</h1>
+        <p>Question must be between 1 and 1000 characters.</p>
+        <a href="/workspace">Back to workspace</a>
+        """
+        return base_page("Invalid question", content)
 
     if get_question_count(user.id) >= 10:
         content = """
@@ -1464,9 +1470,9 @@ def ask(request: Request, question: str = Form(...)):
 
       
       <div id="makk-answer" class="answer-box">{safe(answer).replace("**", "").replace("\n- ", "\n• ")}</div>
-      <a class="button" href="#" onclick="const t=document.getElementById('makk-answer').innerText;const b=new Blob([t],{{type:'text/plain'}});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='makk-answer.txt';a.click();return false;">Download answer</a>
-          <a class="button" href="/workspace">Ask another question</a>
-    
+            <a class="button" href="#" onclick="...">Download answer</a>
+      <a class="button" href="/workspace">Ask another question</a>
+    </div>
 
     <a href="/workspace">Back to workspace</a>
     """
