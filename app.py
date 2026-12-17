@@ -1380,7 +1380,7 @@ def upload(request: Request, files: list[UploadFile] = File(...)):
 def ask(request: Request, question: str = Form(...)):
     user = get_current_user(request)
 
-        question = question.strip()
+    question = question.strip()
     if not question or len(question) > 1000:
         content = """
         <h1>Invalid question</h1>
