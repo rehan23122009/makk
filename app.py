@@ -34,7 +34,7 @@ import re
 def valid_email(email: str) -> bool:
     return bool(re.match(r"^[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}$", email.strip()))
 
-def clean_text(value: str, max_len: int) -> str:
+def clean_text(value: str, max_len: int = 500) -> str:
     return (value or "").strip()[:max_len]
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
