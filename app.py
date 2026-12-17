@@ -897,24 +897,29 @@ def login(
             {"email": email}
         ).fetchone()
 
-    if not user or not verify_password(password, user.password_hash):
-        content = """
-        <h2>Login failed</h2>
-        <p>Wrong email or password.</p>
-        <a href="/">Try again</a>
-        """
-        return base_page("Login failed", content)
+            if not user or not verify_password(password, user.password_hash):
+            content = """
+            <h2>Login failed</h2>
+            <p>Wrong email or password.</p>
+            <a href="/">Try again</a>
+            """
+            return HTMLResponse(base_page("Login failed", content), status_code=401)
 
     token = secrets.token_hex(32)
 
-                    with engine.begin() as connection:
-            connection.execute(text("DELETE FROM sessions WHERE expires_at < NOW()"))
-                text("""
-                    INSERT INTO sessions (token, user_id, expires_at)
-                    VALUES (:token, :user_id, NOW() + INTERVAL '7 days')
-                """),
-                {"token": token, "user_id": user.id}
-)
+                        token = secrets.token_hex(32)
+
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM sessions WHERE expires_at < NOW()"))
+        connection.execute(
+            text("""
+                INSERT INTO sessions (token, user_id, expires_at)
+                VALUES (:token, :user_id, NOW() + INTERVAL '7 days')
+            """),
+            {"token": token, "user_id": user.id}
+        )
+
+    response = RedirectResponse(url="/workspace", status_code=303)
 
     response = RedirectResponse(url="/workspace", status_code=303)
 
