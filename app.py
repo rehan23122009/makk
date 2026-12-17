@@ -897,7 +897,7 @@ def login(
             {"email": email}
         ).fetchone()
 
-            if not user or not verify_password(password, user.password_hash):
+    if not user or not verify_password(password, user.password_hash):
             content = """
             <h2>Login failed</h2>
             <p>Wrong email or password.</p>
