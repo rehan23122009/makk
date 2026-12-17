@@ -907,7 +907,7 @@ def login(
 
     token = secrets.token_hex(32)
 
-                        token = secrets.token_hex(32)
+    token = secrets.token_hex(32)
 
     with engine.begin() as connection:
         connection.execute(text("DELETE FROM sessions WHERE expires_at < NOW()"))
